@@ -387,15 +387,15 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .result-card dl > div { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 0.5px solid var(--color-divider); }
 .result-card dl > div:first-child { border-top: 0; }
 .result-card dd { color: var(--color-text-secondary); }
-/* The card that waits on you. Wash and label follow its state: orange while it needs you,
-   green once approved (sending included), red if it failed, grey if denied. --state is a registered colour (@property at the end of
+/* The card that waits on you. Wash and label follow its state: orange until there's a result (sending included),
+   then green if it worked, red if it failed. Grey if denied. --state is a registered colour (@property at the end of
    this file) so both fade between states; a gradient alone can't transition. */
 .approval {
   --state: var(--color-waiting);
   align-self: flex-start; width: min(440px, 100%); position: relative; overflow: hidden; isolation: isolate;
   transition: --state var(--duration-medium) var(--ease-out);
 }
-.approval:is([data-state="sending"], [data-state="approved"]) { --state: var(--color-text-success); }
+.approval[data-state="approved"] { --state: var(--color-text-success); }
 .approval[data-state="failed"] { --state: var(--color-danger); }
 .approval[data-state="denied"] { --state: var(--color-text-tertiary); }
 .approval::after {

@@ -101,22 +101,22 @@ export const handle = (name) => '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, 
 
 // ---- Status: one state per chat, and the words each place uses for it ----
 
-// What one message is waiting on or came to: awaiting, approved, denied, failed, connected, or null when it asks for nothing.
+// What one message is waiting on or came to: awaiting, sending, approved, denied, failed, connected, or null when it asks for nothing.
 // A connect card is connected while its source is among the agent's sources, however it got there. Until then it's an offer, not an approval: null.
 function messageState(m, agent) {
   if (m?.error) return 'failed';
   if (m?.connect) return agent.sources.includes(m.connect.source) ? 'connected' : null;
-  if (m?.approval) return m.approval.state === 'sending' ? 'approved' : m.approval.state ?? 'awaiting';
+  if (m?.approval) return m.approval.state ?? 'awaiting';
   return null;
 }
 // An Activity row's state: its message's, so it follows your answer.
 export const itemState = (item, threads, agent) => messageState(threads[item.agent]?.find((m) => m.id === item.msg), agent);
 
-// A chat's state, worst first: awaiting, running, failed, paused or ready. An approval waiting on you outranks everything.
+// A chat's state, worst first: awaiting, running, failed, paused or ready. An approval waiting on you outranks everything; one still being carried out is running.
 // An error message only records a past run; a.status says how the last one went.
 function chatState(a, msgs = []) {
   if (msgs.some((m) => messageState(m, a) === 'awaiting')) return 'awaiting';
-  if (a.status === 'running') return 'running';
+  if (a.status === 'running' || msgs.some((m) => messageState(m, a) === 'sending')) return 'running';
   if (a.status === 'failed' || msgs.some((m) => m.approval?.state === 'failed')) return 'failed';
   return a.status === 'paused' ? 'paused' : 'ready';
 }

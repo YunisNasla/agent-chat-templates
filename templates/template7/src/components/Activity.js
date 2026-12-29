@@ -10,6 +10,7 @@ const FILTERS = [
 // Tag by itemState: [label, data-tone].
 const TAGS = {
   awaiting: ['Awaiting approval'],
+  sending: ['Approved'], // orange until it's done
   approved: ['Approved', 'success'],
   connected: ['Connected', 'success'],
   denied: ['Denied', 'muted'],
