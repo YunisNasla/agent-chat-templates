@@ -1,10 +1,9 @@
 import { html } from 'htm/preact';
 import { useState, useRef, useLayoutEffect } from 'preact/hooks';
-import { Icon, Avatar, PersonAvatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, cap, MAX_PINS, EASE, still } from '../ui.js';
+import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, cap, MAX_PINS, EASE, still } from '../ui.js';
 import { THEME_ICONS } from '../icons.js';
 import { ContextMenu } from './ContextMenu.js';
 import { ConfirmDelete } from './ConfirmDelete.js';
-import { me } from '../data.js';
 
 const isMac = /Mac/.test(navigator.platform);
 
@@ -232,8 +231,6 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
       </div>
 
       <div class="side-foot">
-        <${PersonAvatar} person=${me} size=${24} />
-        <span class="side-name">${me.name}</span>
         <button class="icon-btn small has-tip" onClick=${openFrom('theme', 'Theme')} aria-label=${`Theme: ${cap(theme)}`} aria-haspopup="menu" aria-expanded=${!!(pop.open && menu?.kind === 'theme')}>
           <${Icon} name=${THEME_ICONS[theme]} size=${14} /><span class="tip" aria-hidden="true">Theme</span>
         </button>

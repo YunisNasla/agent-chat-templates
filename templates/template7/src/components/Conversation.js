@@ -1,7 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, clock, when, stamp, EASE, still } from '../ui.js';
-import { me } from '../data.js';
 
 const MANAGER = { id: 'manager', name: 'Manager' };
 
@@ -43,7 +42,7 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
   const runningIds = !room ? [] : agents.filter((a) => !a.deleted && a.status === 'running' && room.members.includes(a.id)).map((a) => a.id);
   const busy = agent ? agent.status === 'running' || typing === key : manager ? typing === key : runningIds.length > 0;
   const stop = () => (agent ? actions.stop(agent.id) : manager ? actions.stop(key) : actions.stopAll(key, runningIds));
-  const sender = (id) => (id === 'me' ? me : id === 'manager' ? MANAGER : senderOf(id, agents));
+  const sender = (id) => (id === 'manager' ? MANAGER : senderOf(id, agents));
   // A time header goes before any row that comes more than an hour after the last timed row.
   let last = null;
   const rows = messages.map((m, i) => {
@@ -64,7 +63,7 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
             ${agent
               ? html`<${StatusLine} agent=${agent} msgs=${messages} header />`
               : manager ? html`<p class="status-line">Set up, edit and audit your agents</p>`
-              : html`<p class="status-line">${room.members.map((m) => (m === 'me' ? me.name.split(' ')[0] : sender(m).name)).join(', ')}</p>`}
+              : html`<p class="status-line">${room.members.map((id) => sender(id).name).join(', ') || 'No agents yet'}</p>`}
           </div>
           <div class="toolbar-actions">
             ${!manager && html`<button class="icon-btn has-tip" onClick=${actions.toggleDetails} aria-pressed=${detailsOpen} aria-label="Details"><${Icon} name="panel-right" size=${18} /><span class="tip" aria-hidden="true">Details</span></button>`}

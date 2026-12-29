@@ -262,7 +262,7 @@ export function AgentSheet({ agent, draft, handoff, agents, pinFull, onSave, onD
       <div class="field">
         <label class="sr-only" for="agent-model">Model</label>
         <${Select} id="agent-model" label="Model" value=${v.model} options=${MODELS} onChange=${(model) => put({ model })} />
-        <p class="field-hint">Leave this on “Use default” to follow your global choice.</p>
+        <p class="field-hint">Leave this on “Default” to follow your global choice.</p>
       </div>
       <section class="card-section">
         <h4 class="section-title">Long tasks</h4>

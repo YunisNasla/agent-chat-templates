@@ -326,8 +326,8 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .checks label:has(:disabled) { cursor: default; color: var(--color-text-secondary); }
 .checks input:disabled { opacity: 0.42; }
 .side-foot {
-  display: flex; align-items: center; gap: 19px;
-  margin-top: 8px; padding: 10px 4px 2px 17px; /* avatar centered on the 44px icon axis (42px in), name on the 73px text column */
+  display: flex; align-items: center; justify-content: flex-end;
+  margin-top: 8px; padding: 10px 4px 2px;
   border-top: 0.5px solid var(--color-sidebar-separator);
 }
 
@@ -699,9 +699,10 @@ textarea::placeholder, input::placeholder { color: var(--color-text-secondary); 
 }
 .details .group { border-radius: var(--radius-xl); }
 .details .group > * { display: flex; align-items: center; gap: 10px; padding: 14px 14px 16px; } /* one line: 50 tall */
-.details .group > li:has(> :is(.avatar, .person)) { padding-block: 12px 14px; } /* room members: 24px avatar, still 50 */
+.details .group > li:has(> :is(.avatar, .person)) { padding-block: 12px 14px; } /* a room's agents: 24px avatar, still 50 */
 .details .group svg { color: var(--color-text-secondary); flex: none; }
 .details .group > * > svg:not(.avatar) { width: 20px; height: 20px; }
+.details .handle { flex: none; max-width: 50%; white-space: normal; overflow-wrap: anywhere; text-align: right; } /* a very long @handle wraps instead of widening the panel */
 .details .folders > li { overflow-wrap: anywhere; } /* a long folder name wraps instead of pushing its access label out */
 /* Schedule: one routine row, like Grok's. The whole row is the switch's label. */
 .details .group > .routine { cursor: pointer; padding: 10px 14px 13px; } /* two lines: 63 tall */
@@ -1178,7 +1179,7 @@ html[data-rail] {
   .side-top { flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; }
   :is(.side-top, .side-foot) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
   :is(.side-top, .side-foot) .tip { top: 50%; bottom: auto; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
-  .side-head h2, :is(.side-row, .side-foot) > .side-name, .side-meta { display: none; }
+  .side-head h2, .side-row > .side-name, .side-meta { display: none; }
   .side-text, .pin-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* as .sr-only: still read out */
   /* The list runs edge to edge, with the scrollbar's lane kept on both sides so the icons stay centred under Search
      and New. The scrollbar is see-through until the pointer is over the list, then sits against the chat's edge. */
@@ -1196,7 +1197,7 @@ html[data-rail] {
      agents do and the 16px still reads as a break. */
   .side-head { justify-content: center; min-height: 0; padding: 8px 0; }
   .side-row.room-row { height: 38px; min-height: 0; padding-block: 0; }
-  .side-foot { flex-direction: column; gap: 10px; padding: 10px 0 2px; }
+  .side-foot { flex-direction: column; padding: 10px 0 2px; }
 }
 @media (max-width: 760px) {
   .messages, .activity, .welcome { width: calc(100% - 32px); }

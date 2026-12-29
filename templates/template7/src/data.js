@@ -1,7 +1,5 @@
 // Demo data. Synthetic: names, numbers and messages are invented. Swap for the agent API.
 
-export const me = { id: 'me', name: 'Jordan Lee', initials: 'JL' };
-
 // Microsoft 365 services, each checked on its own. write: the endpoint advertises write tools (demo flag; read it
 // from the 365 server's tool list when wiring this up), so "Read and write" is offered.
 export const M365 = [
@@ -33,7 +31,7 @@ export const SOURCES = [
   { id: 'vendor', icon: 'handshake', name: 'Vendor', desc: 'Vendor data' },
 ];
 // Dropdown options for the agent card, as [value, label]. Values are the manifest's.
-export const MODELS = [['', 'Use default (Luna)'], ['gpt-5.6-luna', 'GPT-5.6 Luna'], ['amazon-ergo', 'Amazon Ergo'], ['muse-glimmer', 'Muse Glimmer']];
+export const MODELS = [['', 'Default (Luna)'], ['gpt-5.6-luna', 'GPT-5.6 Luna'], ['amazon-ergo', 'Amazon Ergo'], ['muse-glimmer', 'Muse Glimmer']];
 export const M365_ACCESS = [['read_only', 'Read only'], ['read_write', 'Read and write']];
 export const FOLDER_ACCESS = [['read', 'Read only'], ['write', 'Read and write']];
 export const NEW_FILES = [['allow', 'Save automatically'], ['ask', 'Ask me first']];
@@ -135,11 +133,11 @@ export const agents = [
 ];
 
 export const rooms = [
-  { id: 'launch', name: 'Launch readiness', theme: 'Track everything that could hold up the launch and flag it early.', members: ['me', 'brief'], model: '', hops: 10, unread: 3 },
-  { id: 'suppliers', name: 'Supplier follow-ups', theme: 'Keep supplier contracts, renewals and lead times on track.', members: ['me', 'contracts'], model: '', hops: 10, unread: 0 },
+  { id: 'launch', name: 'Launch readiness', theme: 'Track everything that could hold up the launch and flag it early.', members: ['brief'], model: '', hops: 10, unread: 3 },
+  { id: 'suppliers', name: 'Supplier follow-ups', theme: 'Keep supplier contracts, renewals and lead times on track.', members: ['contracts'], model: '', hops: 10, unread: 0 },
 ];
 
-// Thread keys: agent id or `room:<id>`. `from` is 'me', an agent id or a person id.
+// Thread keys: agent id or `room:<id>`. `from` is 'me' or an agent id.
 // Rows: { event }, { new } (unread divider), a message, or a time-only { at } (a new chat). Each has an `id`. `at` is ms;
 // the chat draws a time header wherever an hour has passed since the row before (Conversation.js).
 // event: started | stopped (with names, in a room, and next, the run still to come) | paused | resumed. Its words are eventText in Conversation.js.
@@ -159,7 +157,7 @@ export const threads = {
         doing: 'Sending', done: 'Sent', notDone: 'Not sent', failed: 'Couldn\'t send. Outlook didn\'t respond.', denyReply: 'OK, I won\'t send it.',
         preview: {
           rows: [['To', 'Ops Scheduling (3 people)'], ['Subject', 'RE: Thermal vac slot moved to 1:00 PM']],
-          body: 'Hi all,\n\nConfirming the thermal vacuum test at 1:00 PM today. Please let the test team know.\n\nThanks,\nJordan',
+          body: 'Hi all,\n\nConfirming the thermal vacuum test at 1:00 PM today. Please let the test team know.\n\nThanks',
         } } },
     { id: 'brief-4', event: 'started', at: ago(0, 9, 15) },
   ],
@@ -178,7 +176,7 @@ export const threads = {
         preview: { rows: [['SAT-BUS-212', 'Close as Won\'t do'], ['GND-OPS-88', 'Move from Blocked to To do']] } } },
   ],
   telemetry: [
-    { id: 'telemetry-1', from: 'telemetry', at: ago(1, 8, 30), text: 'Hi Jordan, I\'m Telemetry Watch. A few things to know:\n- I keep working while you\'re away, on my own schedule.\n- I read your data sources the same way you do, and never change them.' },
+    { id: 'telemetry-1', from: 'telemetry', at: ago(1, 8, 30), text: 'Hi, I\'m Telemetry Watch. A few things to know:\n- I keep working while you\'re away, on my own schedule.\n- I read your data sources the same way you do, and never change them.' },
     { id: 'telemetry-2', from: 'telemetry', at: ago(1, 8, 31), text: 'Connect DuckDB so I can read the telemetry archive, and I\'ll check yesterday\'s thermal vac run right away.',
       connect: { source: 'duckdb', name: 'DuckDB', desc: 'Let Telemetry Watch query the telemetry archive', note: 'Read only. To disconnect, uncheck it in Edit agent, under Data sources.' } },
     { id: 'telemetry-3', new: true },
@@ -213,7 +211,7 @@ export const threads = {
         doing: 'Sending', done: 'Sent', notDone: 'Not sent', failed: 'Couldn\'t send. Outlook didn\'t respond.', denyReply: 'OK, I won\'t send it.',
         preview: {
           rows: [['To', 'Vendor 12 Order Desk'], ['Subject', 'PO 45120: request for updated ship date']],
-          body: 'Hello,\n\nPO 45120 for the star tracker brackets was promised for December 12. Could you share an updated ship date?\n\nThank you,\nJordan',
+          body: 'Hello,\n\nPO 45120 for the star tracker brackets was promised for December 12. Could you share an updated ship date?\n\nThank you',
         } } },
   ],
   ncr: [
@@ -222,7 +220,7 @@ export const threads = {
     { id: 'ncr-2', event: 'started', at: ago(0, 12, 0) },
   ],
   standup: [
-    { id: 'standup-1', from: 'standup', at: ago(0, 9, 32), text: 'Notes from today\'s standup are saved to Team Notes in SharePoint.\n- Thermal vac slot moved to 1:00 PM. Owner: Priya.\n- Range safety brief draft due Thursday. Owner: Jordan.\n- Harness rework parts arrive Monday. Owner: Sam.' },
+    { id: 'standup-1', from: 'standup', at: ago(0, 9, 32), text: 'Notes from today\'s standup are saved to Team Notes in SharePoint.\n- Thermal vac slot moved to 1:00 PM. Owner: Priya.\n- Range safety brief draft due Thursday. Owner: you.\n- Harness rework parts arrive Monday. Owner: Sam.' },
   ],
   // Manage agents: the built-in manager's chat (no agent of its own, so no name or avatar over its messages).
   manager: [

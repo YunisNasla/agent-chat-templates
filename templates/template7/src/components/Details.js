@@ -1,7 +1,7 @@
 import { html } from 'htm/preact';
 import { useRef, useEffect } from 'preact/hooks';
-import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, senderOf, formatTime, isManual, scheduleLabel } from '../ui.js';
-import { me, FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES } from '../data.js';
+import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, senderOf, handle, formatTime, isManual, scheduleLabel } from '../ui.js';
+import { FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES, MODELS } from '../data.js';
 
 export function Details({ agent, room, agents, actions, closing }) {
   return html`
@@ -74,7 +74,6 @@ function AgentDetails({ agent: a, actions }) {
 }
 
 function RoomDetails({ room, agents, actions }) {
-  const member = (id) => (id === 'me' ? { ...me, name: me.name + ' (you)' } : senderOf(id, agents));
   return html`
     <div class="details-body">
       <div class="identity">
@@ -84,15 +83,29 @@ function RoomDetails({ room, agents, actions }) {
           <span class="tip" aria-hidden="true">Edit room</span>
         </button>
         <h3>${room.name}</h3>
-        <p class="description">${room.members.length} members</p>
       </div>
+
       <section>
-        <h4 class="group-title">Members</h4>
+        <h4 class="group-title">Theme</h4>
+        <p class="group instructions">${room.theme || 'No theme yet.'}</p>
+      </section>
+
+      <section>
+        <h4 class="group-title">Agents</h4>
         <ul class="group" role="list">
+          ${room.members.length === 0 && html`<li class="muted">None yet</li>`}
           ${room.members.map((id) => {
-            const m = member(id);
-            return html`<li>${m.icon ? html`<${Avatar} agent=${m} size=${24} />` : html`<${PersonAvatar} person=${m} size=${24} />`}${m.name}${m.icon && html`<span class="muted push">Agent</span>`}</li>`;
+            const m = senderOf(id, agents);
+            return html`<li>${m.icon ? html`<${Avatar} agent=${m} size=${24} />` : html`<${PersonAvatar} person=${m} size=${24} />`}${m.name}${m.icon && html`<span class="muted push handle">${handle(m.name)}</span>`}</li>`;
           })}
+        </ul>
+      </section>
+
+      <section>
+        <h4 class="group-title">Facilitator</h4>
+        <ul class="group" role="list">
+          <li>Model<span class="muted push">${MODELS.find(([k]) => k === room.model)?.[1]}</span></li>
+          <li>Hop limit<span class="muted push">${room.hops}</span></li>
         </ul>
       </section>
     </div>`;

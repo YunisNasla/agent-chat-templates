@@ -13,7 +13,7 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(room?.name || '');
   const [theme, setTheme] = useState(room?.theme || '');
-  const [members, setMembers] = useState(() => (room ? room.members.filter((m) => m !== 'me') : []));
+  const [members, setMembers] = useState(room?.members || []);
   const [model, setModel] = useState(room?.model || '');
   const [hops, setHops] = useState(room?.hops ?? HOPS[2]);
   const [error, setError] = useState('');
@@ -31,7 +31,7 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
     const hopErr = hops >= HOPS[0] && hops <= HOPS[1] ? '' : `Enter a number from ${HOPS[0]} to ${HOPS[1]}`; // '' >= 1 is false
     setError(err); setHopError(hopErr);
     if (err || hopErr) { ref.current.querySelector(err ? '#room-name' : '#room-hops').focus(); return; }
-    close(() => onSave({ id: room?.id, name: n, theme: theme.trim(), model, hops, members: ['me', ...members] }));
+    close(() => onSave({ id: room?.id, name: n, theme: theme.trim(), model, hops, members }));
   };
 
   return html`

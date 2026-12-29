@@ -92,7 +92,7 @@ export function useSheet(onClose, onLeave) {
 export const PersonAvatar = ({ person, size = 24 }) =>
   html`<span class="person" style=${{ '--size': size + 'px' }} aria-hidden="true">${person.initials}</span>`;
 
-// The agent behind an id, deleted ones included. An id the app doesn't know still gets a name and a person's avatar.
+// The agent behind an id, deleted ones included. An id the app doesn't know still gets a name and a "?" circle (PersonAvatar).
 export const senderOf = (id, agents) => agents.find((a) => a.id === id) ?? { name: 'Unknown sender', initials: '?' };
 
 // How rooms mention an agent. No two agents may share one (AgentSheet).
