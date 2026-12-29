@@ -42,11 +42,13 @@ function flip(root, before) {
 // ---- The hovered agent's Roxie turns to look at the pointer (pointerLook in ui.js) ----
 const [lookAt, stopLooking] = pointerLook('.pin, .agent-row');
 
-// In the icon rail (html[data-rail], app.css) names are hidden; `title` keeps every row named there.
+// In the icon rail (html[data-rail], app.css) names and messages are hidden; the hover box (.peek) shows them there.
+const inRail = () => document.documentElement.hasAttribute('data-rail');
+
 // The agent's latest message in its chat, one line, like a messaging app. A new agent with no messages yet shows its status instead.
-const lastSaid = (msgs = []) => {
+const lastSaid = (agent, msgs = []) => {
   const m = msgs.findLast((x) => x.from && x.from !== 'me' && x.text);
-  return m ? html`<span class="side-preview">${m.text}</span>` : null;
+  return m ? html`<span class="side-preview">${m.text}</span>` : html`<${StatusLine} agent=${agent} msgs=${msgs} />`;
 };
 
 // A room's last message with who said it ("Brief: …", "You: …").
@@ -61,7 +63,7 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
   const pinned = agents.filter((a) => a.pinned).sort((a, b) => a.pinned - b.pinned);
   const rest = agents.filter((a) => !a.pinned && !a.deleted);
   const unread = (id) => items.filter((i) => i.unread && (!id || i.agent === id)).length; // no id: every agent's
-  const go = (next) => () => actions.open(next);
+  const go = (next) => () => { hidePeek(); actions.open(next); };
 
   const scroll = useRef(null);
   const shot = useRef({ key: null, rects: null });
@@ -73,12 +75,38 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
     if (shot.current.rects) { flip(scroll.current, shot.current.rects); shot.current.rects = null; }
   }, [layoutKey]);
 
+  // The hover box with the latest message: on pinned tiles, which have no room for it, and on every agent and room in the
+  // icon rail. It waits 400ms like the app's tips (.tip); while it's open, the next tile's shows at once.
+  const [peek, setPeek] = useState(null); // { kind, id, x, y }
+  const [rail, setRail] = useState(inRail); // refreshed on hover and focus: there the box replaces the rows' `title`
+  const box = usePresence(false, 150); // 150ms = .peek[data-closing] in app.css
+  const peekWait = useRef();
+  const hidePeek = () => { clearTimeout(peekWait.current); box.hide(); };
+  const peekOn = (kind, item) => {
+    const enter = (e) => {
+      const el = e.currentTarget, narrow = inRail();
+      setRail(narrow);
+      if (pop.open || !(narrow || item.pinned)) return;
+      const open = () => {
+        const r = el.getBoundingClientRect(); // read now: the list may have scrolled during the wait
+        setPeek({ kind, id: item.id, x: r.right + 10, y: r.top + r.height / 2 });
+        box.show();
+      };
+      clearTimeout(peekWait.current);
+      if (box.open) open(); else peekWait.current = setTimeout(open, 400);
+    };
+    return { onPointerEnter: enter, onPointerLeave: hidePeek, onBlur: hidePeek,
+      onFocus: (e) => { if (e.currentTarget.matches(':focus-visible')) enter(e); } };
+  };
+  const peeked = peek && (peek.kind === 'room' ? rooms : [...pinned, ...rest]).find((x) => x.id === peek.id);
+
   // Agents and rooms share one menu and one delete confirmation. `kind` is 'agent' or 'room'.
   const [menu, setMenu] = useState(null); // { kind, item, x, y, kb, from, trigger }
   const [doomed, setDoomed] = useState(null); // { kind, item } waiting on the delete confirmation
   const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
   const openMenu = (kind, item) => (e) => {
     e.preventDefault();
+    hidePeek();
     const r = e.currentTarget.getBoundingClientRect();
     // The keyboard menu key has no pointer position: anchor to the row instead.
     const kb = !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
@@ -142,16 +170,16 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         </button>
       </div>
 
-      <div class="side-scroll" ref=${scroll} onPointerMove=${lookAt} onPointerLeave=${stopLooking}>
+      <div class="side-scroll" ref=${scroll} onScroll=${box.hide} onPointerMove=${lookAt} onPointerLeave=${stopLooking}>
         ${pinned.length > 0 && html`
           <ul class="pinned" role="list" aria-label="Pinned agents" style=${{ '--n': pinned.length }}>
             ${pinned.map((a) => html`
               <li key=${a.id} data-flip=${'pin-' + a.id}>
-                <button class="pin" data-tint=${a.tint} aria-current=${on('agent', a.id) ? 'page' : null} title=${`${a.name} · ${headerStatus(a, threads[a.id]).text}`}
+                <button class="pin" data-tint=${a.tint} aria-current=${on('agent', a.id) ? 'page' : null} ...${peekOn('agent', a)}
                   onClick=${go({ kind: 'agent', id: a.id })} onContextMenu=${openMenu('agent', a)}>
                   <span class="pin-avatar" data-flip=${'avatar-' + a.id}><${Avatar} agent=${a} size=${48} /><${StatusDot} status=${headerStatus(a, threads[a.id]).state} /><${Count} n=${unread(a.id)} /></span>
                   <span class="pin-name flip-fade">${a.name}</span>
-                  <span class="sr-only">, ${headerStatus(a, threads[a.id]).text}</span>
+                  <span class="sr-only">, ${headerStatus(a, threads[a.id]).text}, ${lastSaid(a, threads[a.id])}</span>
                 </button>
               </li>`)}
           </ul>`}
@@ -172,7 +200,7 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         <ul role="list">
           ${rooms.map((r) => html`
             <li key=${r.id} data-flip=${'room-' + r.id}>
-              <button class="side-row room-row" aria-current=${on('room', r.id) ? 'page' : null} title=${r.name}
+              <button class="side-row room-row" aria-current=${on('room', r.id) ? 'page' : null} title=${rail ? null : r.name} ...${peekOn('room', r)}
                 onClick=${go({ kind: 'room', id: r.id })} onContextMenu=${openMenu('room', r)}>
                 <${RoomMark} />
                 <span class="side-text">
@@ -189,12 +217,13 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         <ul role="list">
           ${rest.map((a) => html`
             <li key=${a.id} data-flip=${'row-' + a.id}>
-              <button class="side-row agent-row" aria-current=${on('agent', a.id) ? 'page' : null} title=${`${a.name} · ${headerStatus(a, threads[a.id]).text}`}
+              <button class="side-row agent-row" aria-current=${on('agent', a.id) ? 'page' : null} title=${rail ? null : `${a.name} · ${headerStatus(a, threads[a.id]).text}`} ...${peekOn('agent', a)}
                 onClick=${go({ kind: 'agent', id: a.id })} onContextMenu=${openMenu('agent', a)}>
                 <span class="row-avatar" data-flip=${'avatar-' + a.id}><${Avatar} agent=${a} size=${32} /><${StatusDot} status=${headerStatus(a, threads[a.id]).state} /></span>
                 <span class="side-text flip-fade">
                   <span class="side-name">${a.name}</span>
-                  ${lastSaid(threads[a.id]) ?? html`<${StatusLine} agent=${a} msgs=${threads[a.id]} />`}
+                  ${rail && html`<span class="sr-only">, ${headerStatus(a, threads[a.id]).text}, </span>`}
+                  ${lastSaid(a, threads[a.id])}
                 </span>
                 <${Count} n=${unread(a.id)} />
               </button>
@@ -210,6 +239,14 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         </button>
       </div>
 
+      ${box.open && peeked && html`
+        <div class="peek" aria-hidden="true" data-closing=${box.closing || null} style=${{ left: peek.x + 'px', top: peek.y + 'px' }}>
+          <div class="peek-head">
+            ${peek.kind === 'room' ? html`<${Icon} name="messages-square" size=${20} />` : html`<${Avatar} agent=${peeked} size=${20} />`}
+            <span>${peeked.name}</span>
+          </div>
+          ${peek.kind === 'room' ? roomSaid(threads['room:' + peeked.id], agents) : lastSaid(peeked, threads[peeked.id])}
+        </div>`}
       ${pop.open && menu && html`<${ContextMenu} key=${menu.n} x=${menu.x} y=${menu.y} kb=${menu.kb} trigger=${menu.trigger} label=${menu.item.name}
         items=${menuItems(menu)} closing=${pop.closing} onClose=${closeMenu} />`}
       ${doomed && html`<${ConfirmDelete} kind=${doomed.kind} name=${doomed.item.name}
