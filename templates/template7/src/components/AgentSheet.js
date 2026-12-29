@@ -1,13 +1,11 @@
 import { html } from 'htm/preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { Avatar, Icon } from '../ui.js';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { Avatar, Icon, handle, toMin } from '../ui.js';
 import { TINTS } from '../agent-icons.js';
 import { M365, SOURCES, MODELS, M365_ACCESS, FOLDER_ACCESS, NEW_FILES, EXISTING_FILES, NOTIFY_LEVELS, FREQUENCIES, WEEKDAYS } from '../data.js';
 import { Select, TimePicker, IconPicker } from './Picker.js';
-import { ConfirmDelete } from './ConfirmDelete.js';
-
-// Until is always after From: each picker is limited by the other.
-const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+import { ConfirmDelete, useCard } from './ConfirmDelete.js';
+import { canPickFolder, pickFolder, pickSkills, logError } from '../desktop.js';
 
 // The card's fields. Each comment names the manifest key it becomes (see agent-edit-card.md).
 const BLANK = {
@@ -30,9 +28,23 @@ const BLANK = {
   memory: true,                                             // memory.enabled
   maxCalls: 30, maxMinutes: 10,                             // limits.max_tool_calls, .max_minutes
 };
-// Number fields: [key, min, max]. Empty falls back to the default.
-const NUMBERS = [['compactAt', 1, Infinity], ['summaryTokens', 1, Infinity], ['maxCalls', 1, Infinity], ['maxMinutes', 1, 120]];
-const clamp = (k, n) => { const [, min, max] = NUMBERS.find(([x]) => x === k); return n === '' ? BLANK[k] : Math.min(max, Math.max(min, n)); };
+// Number fields a save checks, in page order: [key, its page, min, max].
+const NUMBERS = [['compactAt', 'model', 1], ['summaryTokens', 'model', 1], ['maxCalls', 'advanced', 1], ['maxMinutes', 'advanced', 1, 120]];
+
+// What makes a name unique: its room mention, or the name itself when it has no letters or digits to build one from.
+const nameKey = (name) => { const h = handle(name); return h === '@' ? name.trim().toLowerCase() : h; };
+
+// What stops a save: { key: message }, in page order, so the first is the one to show.
+function problems(v, others) {
+  const found = {};
+  if (!v.name.trim()) found.name = 'Give the agent a name';
+  else if (others.some((a) => nameKey(a.name) === nameKey(v.name))) found.name = 'An agent with this name already exists';
+  for (const [k, , min, max = Infinity] of NUMBERS) {
+    if (!(v[k] >= min && v[k] <= max)) found[k] = max === Infinity ? `Enter a number of ${min} or more` : `Enter a number from ${min} to ${max}`; // '' >= 1 is false
+  }
+  if (!found.compactAt && !found.summaryTokens && v.summaryTokens >= v.compactAt) found.summaryTokens = 'Enter a number below “Summarize at”';
+  return found;
+}
 
 const PAGES = [
   ['general', 'General', '', 'settings'],
@@ -61,38 +73,8 @@ const MANIFEST = JSON.stringify({
   limits: { max_tool_calls: 30, max_minutes: 10 }, permissions: { external_actions: 'never' },
 }, null, 2);
 
-const canPickFolder = 'showDirectoryPicker' in window; // Chrome and Edge
-
-// name and description from a SKILL.md's --- frontmatter. A folded or block description (> or |) joins its indented lines.
-export function skillMeta(text, fallbackName) {
-  const front = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
-  const field = (key) => {
-    const m = front.match(new RegExp(`^${key}:[ \\t]*(.*)$`, 'm'));
-    if (!m) return '';
-    let value = m[1].trim();
-    if (/^[>|][+-]?$/.test(value)) {
-      const rest = front.slice(m.index + m[0].length).split(/\r?\n/).slice(1);
-      const lines = [];
-      for (const line of rest) { if (!/^\s+\S/.test(line)) break; lines.push(line.trim()); }
-      value = lines.join(' ');
-    }
-    return value.replace(/^(['"])(.*)\1$/, '$2');
-  };
-  return { name: field('name') || fallbackName, description: field('description') };
-}
-
-// The picked folder is one skill if it holds a SKILL.md itself, else each subfolder with one is a skill.
-async function readSkills(dir) {
-  const read = async (folder) => {
-    try { return skillMeta(await (await (await folder.getFileHandle('SKILL.md')).getFile()).text(), folder.name); }
-    catch (err) { if (err.name === 'NotFoundError' || err.name === 'TypeMismatchError') return null; throw err; }
-  };
-  const own = await read(dir);
-  if (own) return [own];
-  const found = [];
-  for await (const entry of dir.values()) if (entry.kind === 'directory') { const s = await read(entry); if (s) found.push(s); }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
-}
+// The same folder. Windows paths ignore case, and either kind may end in a slash.
+const plain = (path) => { const p = path.replace(/[\\/]+$/, ''); return /^([a-z]:|\\\\)/i.test(p) ? p.toLowerCase() : p; };
 
 // A labelled pill switch, its hint under the label.
 function Toggle({ id, label, hint, checked, onChange }) {
@@ -107,16 +89,17 @@ function Toggle({ id, label, hint, checked, onChange }) {
     </div>`;
 }
 
-// Digits only. Out-of-range values are pulled back in when you leave the field.
-function NumberField({ id, k, label, hint, value, disabled, put }) {
+// Digits only. The room card's error style: it replaces the hint until you type.
+function NumberField({ id, k, label, hint, value, error, disabled, put }) {
   return html`
     <div class="field">
       <label for=${id}>${label}</label>
-      <input id=${id} inputmode="numeric" autocomplete="off" value=${value} disabled=${disabled}
-        aria-describedby=${hint ? id + '-hint' : null}
-        onInput=${(e) => { const d = e.currentTarget.value.replace(/\D/g, ''); e.currentTarget.value = d; put({ [k]: d === '' ? '' : Number(d) }); }}
-        onBlur=${() => put({ [k]: clamp(k, value) })} />
-      ${hint && html`<p class="field-hint" id=${id + '-hint'}>${hint}</p>`}
+      <input id=${id} inputmode="numeric" maxlength="9" autocomplete="off" value=${value} disabled=${disabled}
+        aria-invalid=${!!error} aria-describedby=${id + (error ? '-error' : '-hint')}
+        onInput=${(e) => { const d = e.currentTarget.value.replace(/\D/g, ''); e.currentTarget.value = d; put({ [k]: d === '' ? '' : Number(d) }); }} />
+      ${error
+        ? html`<p class="field-error" id=${id + '-error'}>${error}</p>`
+        : html`<p class="field-hint" id=${id + '-hint'}>${hint}</p>`}
     </div>`;
 }
 
@@ -126,9 +109,7 @@ const RowSelect = ({ id, label, ...props }) => html`
 
 const Callout = ({ children }) => html`<div class="callout"><${Icon} name="info" /><p>${children}</p></div>`;
 
-export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, onClose }) {
-  const ref = useRef(null);
-  const delRef = useRef(null);
+export function AgentSheet({ agent, draft, handoff, agents, pinFull, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const pageRef = useRef(null);
   // A new agent starts on a random color (or a welcome template's name, description, Roxie and color); editing keeps the agent's own, and fields it lacks take the defaults.
@@ -136,19 +117,27 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
   const [page, setPage] = useState('general');
   // Keyboard page changes skip the slide and fade: they repeat quickly and should feel instant.
   const [instant, setInstant] = useState(false);
-  const [error, setError] = useState('');
-  const [closing, setClosing] = useState(false);
+  const [errors, setErrors] = useState({}); // { field: message }, plus folders and skillsFolder for their buttons
   const [reading, setReading] = useState(false); // Choose folder… is scanning for skills
-  // Play the short exit (see .sheet[data-closing]) before unmounting. Keep in step with --duration-fast.
-  const close = (after = onClose) => { if (closing) return; setClosing(true); setTimeout(after, 140); };
+  const opened = useRef(v).current;
+  const { ref, close, leave, props, question } = useCard(v, onClose);
   // Functional, so the folder picker's await can't write back a stale copy.
-  const put = (patch) => setV((cur) => ({ ...cur, ...patch }));
+  // A changed field drops its error. The summary's may be the trigger's doing, or no longer apply, so those two drop it as well.
+  const put = (patch) => {
+    setV((cur) => ({ ...cur, ...patch }));
+    setErrors((cur) => {
+      const left = { ...cur };
+      for (const k in patch) delete left[k];
+      if ('compactAt' in patch || 'compact' in patch) delete left.summaryTokens;
+      if ('compact' in patch) delete left.compactAt;
+      return left;
+    });
+  };
   const set = (k) => (e) => put({ [k]: e.currentTarget.value });
 
-  useEffect(() => { ref.current.showModal(); }, []);
   // The scrollbar's lane (0 for overlay scrollbars): .card-page takes it out of its right padding, so nothing shifts.
   useEffect(() => { const el = pageRef.current; el.style.setProperty('--gutter', el.offsetWidth - el.clientWidth + 'px'); }, []);
-  useEffect(() => { pageRef.current.scrollTop = 0; }, [page]);
+  useLayoutEffect(() => { pageRef.current.scrollTop = 0; }, [page]); // before a failed save focuses a field, which may scroll to it
 
   const go = (id, kbd) => { setInstant(kbd); setPage(id); };
   const tabKeys = (e) => {
@@ -163,42 +152,50 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
 
   const submit = (e) => {
     e.preventDefault();
-    const name = v.name.trim();
-    if (!name) {
-      setError('Give the agent a name');
-      go('general', false);
-      requestAnimationFrame(() => ref.current.querySelector('#agent-name').focus());
-      return;
-    }
     // Only the sheet's own fields go back: `v` copied the agent when the sheet opened, and its status etc. may be stale now.
     const fields = Object.fromEntries(Object.keys(BLANK).map((k) => [k, v[k]]));
-    for (const [k] of NUMBERS) fields[k] = clamp(k, v[k]);
-    const values = { ...fields, id: agent?.id, name, description: v.description.trim(), instructions: v.instructions.trim(), task: v.task.trim() };
-    close(() => onSave(values));
+    const found = problems(v, agents.filter((a) => a.id !== agent?.id));
+    // Summarizing is off, so its two numbers can't be corrected: a bad one goes back to what the card opened with.
+    if (!v.compact && (found.compactAt || found.summaryTokens)) {
+      Object.assign(fields, { compactAt: opened.compactAt, summaryTokens: opened.summaryTokens });
+      delete found.compactAt; delete found.summaryTokens;
+    }
+    setErrors(found);
+    const [first] = Object.keys(found);
+    if (first) {
+      go(NUMBERS.find(([k]) => k === first)?.[1] ?? 'general', false);
+      requestAnimationFrame(() => ref.current.querySelector('[aria-invalid="true"]').focus());
+      return;
+    }
+    close(() => onSave({ ...fields, id: agent?.id, name: v.name.trim(), description: v.description.trim(), instructions: v.instructions.trim(), task: v.task.trim() }));
   };
 
   // Functional updates: two quick clicks before a re-render must not overwrite each other.
   const toggleIn = (k, x) => setV((cur) => ({ ...cur, [k]: cur[k].includes(x) ? cur[k].filter((y) => y !== x) : [...cur[k], x] }));
   const set365 = (id, access) => setV((cur) => { const { [id]: _, ...rest } = cur.m365; return { ...cur, m365: access ? { ...rest, [id]: access } : rest }; });
   const setFolder = (i, patch) => setV((cur) => ({ ...cur, folders: cur.folders.map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
-  const addFolder = async () => {
-    try {
-      const dir = await showDirectoryPicker({ id: 'agent-folders' });
-      // shortcut: the browser gives only the folder's name, so the path is a guess; the desktop app should supply the real path.
-      setV((cur) => (cur.folders.some((f) => f.name === dir.name) ? cur
-        : { ...cur, folders: [...cur.folders, { name: dir.name, path: `~/${dir.name}`, access: 'read' }] }));
-    } catch (err) { if (err.name !== 'AbortError') throw err; }
+  // Both folder buttons. Cancelling says nothing; any other failure says `message` by the button until the next try.
+  // One at a time: a double-click would open a second dialog, which fails while the first is up.
+  const picking = useRef(false);
+  const fail = (k, message) => setErrors((cur) => ({ ...cur, [k]: message }));
+  const pick = async (k, message, run) => {
+    if (picking.current) return;
+    picking.current = true;
+    fail(k, '');
+    try { await run(); } catch (err) { fail(k, message); logError(err, `Agent card ${k}`); }
+    picking.current = false;
+    setReading(false);
   };
-  const chooseSkills = async () => {
-    let dir;
-    try { dir = await showDirectoryPicker({ id: 'agent-skills' }); } catch (err) { if (err.name === 'AbortError') return; throw err; }
-    setReading(true);
-    try {
-      const skillsFound = await readSkills(dir);
-      // shortcut: the browser gives only the folder's name, so the path is a guess; the desktop app should supply the real path and scan it.
-      put({ skillsFolder: `~/${dir.name}`, skillsFound });
-    } finally { setReading(false); }
-  };
+  const addFolder = () => pick('folders', 'Couldn\'t add the folder. Try again.', async () => {
+    const dir = await pickFolder();
+    if (!dir) return;
+    if (v.folders.some((f) => plain(f.path) === plain(dir.path))) fail('folders', 'This folder is already in the list');
+    else setV((cur) => ({ ...cur, folders: [...cur.folders, { ...dir, access: 'read' }] }));
+  });
+  const chooseSkills = () => pick('skillsFolder', 'Couldn\'t read the folder. Try again.', async () => {
+    const found = await pickSkills(() => setReading(true));
+    if (found) put({ skillsFolder: found.path, skillsFound: found.skills });
+  });
   const manual = v.days.length === 0;
   const index = PAGES.findIndex(([id]) => id === page);
   const [, title, subtitle] = PAGES[index];
@@ -211,9 +208,9 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
       </div>
       <div class="field">
         <label for="agent-name">Name</label>
-        <input id="agent-name" autofocus value=${v.name} onInput=${(e) => { set('name')(e); setError(''); }}
-          aria-invalid=${!!error} aria-describedby=${error ? 'name-error' : null} placeholder="For example, Weekly Report" autocomplete="off" />
-        ${error && html`<p class="field-error" id="name-error">${error}</p>`}
+        <input id="agent-name" autofocus value=${v.name} onInput=${set('name')}
+          aria-invalid=${!!errors.name} aria-describedby=${errors.name ? 'name-error' : null} placeholder="For example, Weekly Report" autocomplete="off" />
+        ${errors.name && html`<p class="field-error" id="name-error">${errors.name}</p>`}
       </div>
       <div class="field">
         <label for="agent-desc">Description</label>
@@ -246,11 +243,13 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
               <${Icon} name="graduation-cap" /><span>${v.skillsFolder || 'No folder chosen yet'}</span>
             </span>
             <button type="button" class="btn secondary small swap" key=${reading ? 'reading' : 'choose'} onClick=${chooseSkills}
-              disabled=${!canPickFolder || reading} title=${canPickFolder ? null : 'Choosing a folder needs Chrome or Edge'}>
+              disabled=${!canPickFolder() || reading} title=${canPickFolder() ? null : 'Choosing a folder needs Chrome or Edge'}>
               ${reading ? 'Reading…' : html`<${Icon} name="folder-open" size=${14} />Choose folder…`}
             </button>
           </div>
-          <p class="field-hint">One subfolder per skill, each with a SKILL.md inside.</p>
+          ${errors.skillsFolder
+            ? html`<p class="field-error" role="alert">${errors.skillsFolder}</p>`
+            : html`<p class="field-hint">One subfolder per skill, each with a SKILL.md inside.</p>`}
           ${v.skillsFolder && (v.skillsFound.length
             ? html`<ul class="group skill-list" role="list" key=${v.skillsFolder}>
                 ${v.skillsFound.map((s, i) => html`
@@ -271,9 +270,9 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
         <${Toggle} id="agent-compact" label="Summarize when the conversation gets long" hint="Uses the same model. Turn off only if your model has a very large context window."
           checked=${v.compact} onChange=${(compact) => put({ compact })} />
         <div class="field-row halves dims" data-off=${!v.compact || null}>
-          <${NumberField} id="agent-compact-at" k="compactAt" label="Summarize at (tokens)" value=${v.compactAt} disabled=${!v.compact} put=${put}
+          <${NumberField} id="agent-compact-at" k="compactAt" label="Summarize at (tokens)" value=${v.compactAt} error=${errors.compactAt} disabled=${!v.compact} put=${put}
             hint="Keep this below the model's context window. A token is about 3/4 of a word." />
-          <${NumberField} id="agent-summary" k="summaryTokens" label="Summary length (tokens)" value=${v.summaryTokens} disabled=${!v.compact} put=${put}
+          <${NumberField} id="agent-summary" k="summaryTokens" label="Summary length (tokens)" value=${v.summaryTokens} error=${errors.summaryTokens} disabled=${!v.compact} put=${put}
             hint="Longer keeps more detail; shorter frees more room." />
         </div>
       </section>`,
@@ -311,13 +310,14 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
       </section>`,
 
     files: () => html`
-      <${Callout}>The agent can only see inside these folders. Sensitive locations (like .ssh and password stores) are always blocked. <strong>Read & write</strong> lets it save documents there, but it can never delete files, create programs, or save into system or hidden folders.<//>
+      <${Callout}>The agent can only see inside these folders. Sensitive locations (like .ssh and password stores) are always blocked. <strong>Read and write</strong> lets it save documents there, but it can never delete files, create programs, or save into system or hidden folders.<//>
       <section class="card-section">
         <div class="section-head">
           <h4 class="section-title">Folders</h4>
-          <button type="button" class="btn secondary small" onClick=${addFolder} disabled=${!canPickFolder}
-            title=${canPickFolder ? null : 'Adding folders needs Chrome or Edge'}><${Icon} name="folder-plus" size=${14} />Add folder…</button>
+          <button type="button" class="btn secondary small" onClick=${addFolder} disabled=${!canPickFolder()}
+            title=${canPickFolder() ? null : 'Adding folders needs Chrome or Edge'}><${Icon} name="folder-plus" size=${14} />Add folder…</button>
         </div>
+        ${errors.folders && html`<p class="field-error" role="alert">${errors.folders}</p>`}
         ${v.folders.length === 0
           ? html`<p class="folder-empty" key="empty">No folders yet.</p>`
           : html`<ul class="group folder-list" key="list" role="list">
@@ -326,13 +326,13 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
                   <span class="side-icon big"><${Icon} name="folder" /></span>
                   <span class="source-text"><span class="source-name">${f.name}</span><span class="source-desc">${f.path}</span></span>
                   <${RowSelect} id=${'folder-' + i} label=${'Access to ' + f.name} value=${f.access} options=${FOLDER_ACCESS} onChange=${(access) => setFolder(i, { access })} />
-                  <button type="button" class="icon-btn small" aria-label=${'Remove ' + f.name} onClick=${() => setV((cur) => ({ ...cur, folders: cur.folders.filter((_, j) => j !== i) }))}><${Icon} name="x" size=${14} /></button>
+                  <button type="button" class="icon-btn small has-tip" aria-label=${'Remove ' + f.name} onClick=${() => { setV((cur) => ({ ...cur, folders: cur.folders.filter((_, j) => j !== i) })); fail('folders', ''); }}><${Icon} name="x" size=${14} /><span class="tip" aria-hidden="true">Remove</span></button>
                 </li>`)}
             </ul>`}
       </section>
       <section class="card-section">
         <h4 class="section-title">When the agent saves files</h4>
-        <p class="section-intro">Applies to Read & write folders. Agents can never delete files, and every overwrite can be undone.</p>
+        <p class="section-intro">Applies to Read and write folders. Agents can never delete files, and every overwrite can be undone.</p>
         <div class="field-row halves">
           <div class="field">
             <label for="agent-new-files">New files</label>
@@ -345,6 +345,7 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
         </div>
       </section>`,
 
+    // Until is always after From: each time picker is limited by the other.
     schedule: () => html`
       <${Toggle} id="agent-auto" label="Run automatically" hint="Runs only while Space Agents is open and your computer is awake."
         checked=${v.auto} onChange=${(auto) => put({ auto })} />
@@ -384,14 +385,14 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
         checked=${v.notify} onChange=${(notify) => put({ notify })} />
       <div class="field">
         <label for="agent-notify-level">Notify me about</label>
-        <${Select} id="agent-notify-level" label="Notify me about" value=${v.notifyLevel} options=${NOTIFY_LEVELS} onChange=${(notifyLevel) => put({ notifyLevel })} />
+        <${Select} id="agent-notify-level" label="Notify me about" value=${v.notifyLevel} options=${NOTIFY_LEVELS} disabled=${!v.notify} onChange=${(notifyLevel) => put({ notifyLevel })} />
       </div>`,
 
     advanced: () => html`
       <div class="field-row halves">
-        <${NumberField} id="agent-max-calls" k="maxCalls" label="Maximum tool calls" value=${v.maxCalls} put=${put}
+        <${NumberField} id="agent-max-calls" k="maxCalls" label="Maximum tool calls" value=${v.maxCalls} error=${errors.maxCalls} put=${put}
           hint="Hard limit for each chat reply, run, or room turn. Posting the final run report is still allowed." />
-        <${NumberField} id="agent-max-minutes" k="maxMinutes" label="Maximum working time (minutes)" value=${v.maxMinutes} put=${put}
+        <${NumberField} id="agent-max-minutes" k="maxMinutes" label="Maximum working time (minutes)" value=${v.maxMinutes} error=${errors.maxMinutes} put=${put}
           hint="1 to 120. Hard limit for each chat reply, run, or room turn, including model and tool time." />
       </div>
       <${Toggle} id="agent-memory" label="Memory" hint="Let the agent keep short notes between runs and chats (e.g. what it already told you about)."
@@ -411,14 +412,12 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
             <h4 class="section-title">Delete this agent</h4>
             <p class="section-intro"><span>Removes the agent, its picture, direct chat and run history, notes, attached copies, and unfinished file changes.</span> <span>Files already saved and their 30-day restore history stay. Existing posts in rooms also stay. This can't be undone.</span></p>
           </div>
-          <button type="button" class="btn danger" ref=${delRef} onClick=${() => setConfirming(true)}><${Icon} name="trash-2" size=${14} />Delete agent</button>
+          <button type="button" class="btn danger" onClick=${() => setConfirming(true)}><${Icon} name="trash-2" size=${14} />Delete agent</button>
         </section>`}`,
   };
 
   return html`
-    <dialog class="sheet agent-card" ref=${ref} aria-labelledby="sheet-title" data-closing=${closing || null} data-handoff=${handoff || null}
-      onCancel=${(e) => { e.preventDefault(); close(); }}
-      onClick=${(e) => { if (e.target === ref.current) close(); }}>
+    <dialog class="sheet agent-card" ...${props} aria-labelledby="sheet-title" data-handoff=${handoff || null}>
       <form onSubmit=${submit} novalidate>
         <nav class="card-nav">
           <h2 id="sheet-title">${agent ? 'Edit agent' : 'New agent'}</h2>
@@ -440,13 +439,12 @@ export function AgentSheet({ agent, draft, handoff, pinFull, onSave, onDelete, o
           </div>
         </div>
         <footer class="sheet-foot">
-          <button type="button" class="btn soft" onClick=${() => close()}>Cancel</button>
+          <button type="button" class="btn soft" onClick=${leave}>Cancel</button>
           <button type="submit" class="btn ink">${agent ? 'Save' : 'Create agent'}</button>
         </footer>
       </form>
     </dialog>
-    ${confirming && html`<${ConfirmDelete} name=${agent.name}
-      body="It stops running and leaves its rooms. You can't undo this."
-      onConfirm=${() => { setConfirming(false); close(() => onDelete(agent.id)); }}
-      onClose=${() => { setConfirming(false); requestAnimationFrame(() => delRef.current?.focus()); }} />`}`;
+    ${confirming && html`<${ConfirmDelete} kind="agent" name=${agent.name}
+      onConfirm=${() => { setConfirming(false); close(() => onDelete(agent.id)); }} onClose=${() => setConfirming(false)} />`}
+    ${question}`;
 }

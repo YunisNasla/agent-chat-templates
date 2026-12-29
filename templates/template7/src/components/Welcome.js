@@ -1,19 +1,13 @@
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
-import { Icon, Avatar, lookToward, lookAway } from '../ui.js';
+import { Icon, Avatar, pointerLook } from '../ui.js';
 import { AGENT_ICONS, TINTS } from '../agent-icons.js';
 import { TEMPLATES } from '../data.js';
 
 const shuffle = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 
 // The hovered card's Roxie turns to the pointer, as in the sidebar.
-let watching = null;
-function lookAt(e) {
-  const svg = e.target.closest('.welcome-card')?.querySelector('svg.avatar') || null;
-  if (svg !== watching) { lookAway(watching); watching = svg; }
-  if (svg) lookToward(svg, e);
-}
-const stopLooking = () => { lookAway(watching); watching = null; };
+const [lookAt, stopLooking] = pointerLook('.welcome-card');
 
 // The six starting points: Start from scratch, then each template with a different Roxie and color,
 // rolled once per mount. onPick() for scratch, onPick({ name, description, icon, tint }) for a template.

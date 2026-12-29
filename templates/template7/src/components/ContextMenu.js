@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from '../ui.js';
 
-// Right-click menu at x/y. items: { label, icon, run, danger, disabled, hint } or 'sep'.
+// Right-click menu at x/y. items: { label, icon, run, danger, disabled, hint } or 'sep'. A choice has checked (true or false) in place of icon.
 // onClose(true) also returns focus to whatever opened it (Escape, Tab).
 export function ContextMenu({ x, y, kb, label, items, closing, onClose }) {
   const ref = useRef(null);
@@ -10,11 +10,11 @@ export function ContextMenu({ x, y, kb, label, items, closing, onClose }) {
   closeRef.current = onClose;
 
   useLayoutEffect(() => {
-    const el = ref.current, r = el.getBoundingClientRect();
+    const el = ref.current, w = el.offsetWidth, h = el.offsetHeight; // not its rect: that is still scaled down, on its way in
     // Keep it on screen; when it flips, it grows from the corner nearest the pointer.
-    const up = y + r.height > innerHeight - 8, back = x + r.width > innerWidth - 8;
-    el.style.left = `${back ? x - r.width : x}px`;
-    el.style.top = `${up ? Math.max(8, y - r.height) : y}px`;
+    const up = y + h > innerHeight - 8, back = x + w > innerWidth - 8;
+    el.style.left = `${back ? x - w : x}px`;
+    el.style.top = `${up ? Math.max(8, y - h) : y}px`;
     el.style.transformOrigin = `${back ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`;
     (kb ? el.querySelector('.menu-item:not(:disabled)') : el).focus();
 
@@ -46,9 +46,10 @@ export function ContextMenu({ x, y, kb, label, items, closing, onClose }) {
       onKeyDown=${onKeyDown} onPointerLeave=${() => !closing && ref.current.focus()}>
       ${items.map((i) => (i === 'sep'
         ? html`<div class="menu-sep" role="separator"></div>`
-        : html`<button class="menu-item" role="menuitem" data-tone=${i.danger ? 'danger' : null} disabled=${i.disabled}
-            onPointerMove=${(e) => e.currentTarget.focus()} onClick=${i.run}>
-            <${Icon} name=${i.icon} size=${16} /><span>${i.label}</span>${i.hint && html`<span class="menu-hint">${i.hint}</span>`}
+        : html`<button class="menu-item" role=${i.icon ? 'menuitem' : 'menuitemradio'} aria-checked=${i.checked}
+            data-tone=${i.danger ? 'danger' : null} disabled=${i.disabled} onPointerMove=${(e) => e.currentTarget.focus()} onClick=${i.run}>
+            ${i.icon ? html`<${Icon} name=${i.icon} size=${16} />` : html`<span class="picker-check">${i.checked && html`<${Icon} name="check" size=${16} />`}</span>`}
+            <span>${i.label}</span>${i.hint && html`<span class="menu-hint">${i.hint}</span>`}
           </button>`))}
     </div>`;
 }

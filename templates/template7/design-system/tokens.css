@@ -2,8 +2,8 @@
    Light colours: from the agent-app mockup on grok.com/product/bot (extracted 2026-12-10); text colours marked AA
    were darkened to pass WCAG AA. Dark colours: Grok's neutral greys, measured 2026-12-19.
    Type sizes and radii follow Apple's scale; panel sizes are Grok Bot's, measured from 1:1 screenshots.
-   Per-component sizes (rows, paddings, control heights) live in src/scale.css; colours measured for a single
-   component (e.g. Grok's dark pill and message-box edges) sit next to it in src/app.css. */
+   Per-component sizes (rows, paddings, control heights) and colours measured for a single component
+   (e.g. Grok's dark pill) sit next to it in src/app.css. */
 
 /* Geist, bundled for every platform (SIL OFL, see vendor/fonts/LICENSE-Geist). Variable: wght 100-900,
    Latin subset (Google Fonts v5). No local(): an installed static Geist would snap the
@@ -23,10 +23,10 @@
   --color-text-secondary: #0000008c;      /* 4.7:1 */
   --color-text-tertiary: #0000006b;       /* AA-adjusted, 3:1: placeholders, hints, icons only */
   --color-text-accent: #006ceb;           /* AA-adjusted */
-  --color-danger: #fb2c3e;                /* Grok Bot's red, the only red, both themes: text, icons, dots, buttons, and the tints mixed from it. 3.8:1 on white, below AA: the user's choice for one vivid red */
+  --color-danger: #fb2c3e;                /* Grok Bot's red, the only red, both themes: text, icons, dots, buttons, and the tints mixed from it. */
   --color-danger-ink: #ffffff;
   --color-text-success: #18785a;          /* AA-adjusted */
-  --color-waiting: #ee8a00;               /* "Awaiting approval", words and dot alike: between system orange (#ff9500) and a warm amber (#d97706). 2.5:1 on white, below AA: the user's choice over a darker one */
+  --color-waiting: #ee8a00;               /* "Awaiting approval", words and dot alike: between system orange (#ff9500) and a warm amber (#d97706). */
   --color-dot-success: #34c759;           /* status dots: full-strength signal colours (no text sits on them, so no AA darkening) */
   --color-dot-info: #007aff;              /* new, unseen */
 
@@ -39,6 +39,11 @@
   --color-border: #0000001a;
   --color-surface: #ffffff;               /* raised cards and sheets */
   --color-backdrop: #0000002e;            /* behind modal sheets */
+  /* Grok's edges, measured. Dark ones are solid: alphas render off their maths there. */
+  --color-seam-sidebar: #e6e6e6;          /* the 1px line between the sidebar and the chat */
+  --color-seam-details: #ededed;          /* the 1px line between the chat and Details */
+  --color-composer-edge: var(--color-border);   /* the message box's outline at rest */
+  --color-composer-edge-active: color-mix(in srgb, var(--color-text) 22%, transparent);   /* hovered or typing */
 
   /* Fills */
   --color-fill-emphasis: #111110;
@@ -166,6 +171,10 @@
   --color-border: #ffffff1f;
   --color-surface: #202020;
   --color-backdrop: #00000066;
+  --color-seam-sidebar: #202020;
+  --color-seam-details: #232323;
+  --color-composer-edge: #3a3a3a;
+  --color-composer-edge-active: #565656;
 
   --color-fill-emphasis: #f0f0f0;
   --color-fill-emphasis-ink: #1c1c1c;

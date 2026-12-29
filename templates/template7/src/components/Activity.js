@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
-import { Avatar, itemState } from '../ui.js';
+import { Avatar, itemState, dayName, clock, cap } from '../ui.js';
 
 const FILTERS = [
   ['all', 'All', () => true],
@@ -21,11 +21,14 @@ const EMPTY = {
   all: ['No results yet', 'Each agent posts its results here after a run.'],
 };
 
+const dayOf = (i) => cap(dayName(i.at, 'long'));
+
 export function Activity({ agents, items, threads, actions }) {
   const [filter, setFilter] = useState('all');
   const keep = FILTERS.find((f) => f[0] === filter)[2];
-  const shown = items.filter((i) => keep(itemState(i, threads)) && agents.some((a) => a.id === i.agent));
-  const days = [...new Set(shown.map((i) => i.day))];
+  const agentOf = (i) => agents.find((a) => a.id === i.agent);
+  const shown = items.filter((i) => agentOf(i) && keep(itemState(i, threads, agentOf(i))));
+  const days = [...new Set(shown.map(dayOf))];
 
   return html`
     <div class="conversation">
@@ -46,9 +49,9 @@ export function Activity({ agents, items, threads, actions }) {
             <section key=${day} aria-label=${day}>
               <h2 class="group-title">${day}</h2>
               <ul class="group" role="list">
-                ${shown.filter((i) => i.day === day).map((i) => {
-                  const a = agents.find((x) => x.id === i.agent);
-                  const state = itemState(i, threads);
+                ${shown.filter((i) => dayOf(i) === day).map((i) => {
+                  const a = agentOf(i);
+                  const state = itemState(i, threads, a);
                   const [label, tone] = TAGS[state] ?? [];
                   return html`<li key=${i.id}>
                     <button class="activity-row" onClick=${() => actions.open({ kind: 'agent', id: a.id, item: i.id })}>
@@ -58,7 +61,7 @@ export function Activity({ agents, items, threads, actions }) {
                         <span class="activity-title" data-tone=${state === 'failed' ? 'danger' : null}>${i.title}</span>
                       </span>
                       ${label && html`<span class="tag" data-tone=${tone}>${label}</span>`}
-                      <time>${i.at}</time>
+                      <time>${clock(i.at)}</time>
                     </button>
                   </li>`;
                 })}

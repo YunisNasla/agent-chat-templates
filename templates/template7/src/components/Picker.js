@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Icon, Avatar, usePresence, formatTime } from '../ui.js';
+import { Icon, Avatar, usePresence, formatTime, toMin } from '../ui.js';
 import { AGENT_ICONS, TINTS } from '../agent-icons.js';
 
 // App-drawn dropdowns, so they look the same on macOS and Windows. The popup is a manual popover: the top layer puts it
@@ -50,8 +50,9 @@ export function usePopup({ matchWidth, onOpen }) {
   return { ...pop, shown, trigger, panel, close, panelKeys, triggerKeys };
 }
 
-const Trigger = ({ p, id, disabled, popup, icon, children }) => html`
-  <button type="button" id=${id} class="picker-trigger" ref=${p.trigger} disabled=${disabled}
+// The name carries the value too: a <label> would replace the button's text, and screen readers would never say what is set.
+const Trigger = ({ p, id, label, disabled, popup, icon, children }) => html`
+  <button type="button" id=${id} class="picker-trigger" ref=${p.trigger} disabled=${disabled} aria-label=${`${label}, ${children}`}
     aria-haspopup=${popup} aria-expanded=${p.shown} onClick=${p.toggle} onKeyDown=${p.triggerKeys}>
     <span>${children}</span><${Icon} name=${icon} size=${16} />
   </button>`;
@@ -68,7 +69,7 @@ export function Select({ id, label, value, options, onChange, disabled }) {
     else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); pick(options[i][0]); }
   };
   return html`
-    <${Trigger} p=${p} id=${id} disabled=${disabled} popup="listbox" icon="chevron-down">${options.find(([v]) => v === value)?.[1]}<//>
+    <${Trigger} p=${p} id=${id} label=${label} disabled=${disabled} popup="listbox" icon="chevron-down">${options.find(([v]) => v === value)?.[1]}<//>
     ${p.open && html`
       <div class="menu picker-pop" popover="manual" ref=${p.panel} role="listbox" aria-label=${label}
         data-closing=${p.closing || null} onKeyDown=${(e) => p.panelKeys(e, keys)}>
@@ -80,7 +81,6 @@ export function Select({ id, label, value, options, onChange, disabled }) {
       </div>`}`;
 }
 
-const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toHHMM = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // 12 first, so each column reads in time order
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
@@ -126,7 +126,7 @@ export function TimePicker({ id, label, value, min = 0, max = 1439, onChange, di
   };
 
   return html`
-    <${Trigger} p=${p} id=${id} disabled=${disabled} popup="dialog" icon="clock">${formatTime(value)}<//>
+    <${Trigger} p=${p} id=${id} label=${label} disabled=${disabled} popup="dialog" icon="clock">${formatTime(value)}<//>
     ${p.open && html`
       <div class="menu picker-pop time-pop" popover="manual" ref=${p.panel} role="dialog" aria-label=${label}
         data-closing=${p.closing || null} onKeyDown=${(e) => p.panelKeys(e, keys)}>
@@ -151,8 +151,8 @@ export function IconPicker({ agent, onChange }) {
   const keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); p.close(true); } };
   const left = (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) p.close(); };
   return html`
-    <button type="button" class="avatar-badge" ref=${p.trigger} aria-label="Change icon and color"
-      aria-haspopup="dialog" aria-expanded=${p.shown} onClick=${p.toggle} onKeyDown=${p.triggerKeys}><${Icon} name="pencil" size=${14} /></button>
+    <button type="button" class="avatar-badge has-tip" ref=${p.trigger} aria-label="Change icon and color"
+      aria-haspopup="dialog" aria-expanded=${p.shown} onClick=${p.toggle} onKeyDown=${p.triggerKeys}><${Icon} name="pencil" size=${14} /><span class="tip" aria-hidden="true">Change icon and color</span></button>
     ${p.open && html`
       <div class="menu picker-pop icon-pop" popover="manual" ref=${p.panel} role="dialog" aria-label="Icon and color"
         data-closing=${p.closing || null} onKeyDown=${keys} onFocusOut=${left} onMouseDown=${(e) => e.preventDefault()}>

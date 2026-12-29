@@ -1,22 +1,21 @@
 import { html } from 'htm/preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { Icon, Avatar, statusShort, RoomMark } from '../ui.js';
+import { useState, useEffect } from 'preact/hooks';
+import { Icon, Avatar, statusShort, RoomMark, useSheet } from '../ui.js';
+import { THEME_ICONS } from '../icons.js';
 
-export function CommandBar({ agents, rooms, theme, actions, onClose, closing }) {
-  const ref = useRef(null);
+export function CommandBar({ agents, threads, rooms, theme, actions, onClose, closing }) {
+  const { ref, props } = useSheet(onClose, onClose); // main.js times its exit (usePresence)
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
 
-  useEffect(() => { ref.current.showModal(); }, []);
-
   const all = [
-    ...agents.map((a) => ({ group: 'Agents', label: a.name, meta: statusShort(a), agent: a, run: () => actions.open({ kind: 'agent', id: a.id }) })),
+    ...agents.map((a) => ({ group: 'Agents', label: a.name, meta: statusShort(a, threads[a.id]), agent: a, run: () => actions.open({ kind: 'agent', id: a.id }) })),
     ...rooms.map((r) => ({ group: 'Rooms', label: r.name, room: r, run: () => actions.open({ kind: 'room', id: r.id }) })),
     { group: 'Actions', label: 'Open activity', icon: 'activity', run: () => actions.open({ kind: 'activity' }) },
     { group: 'Actions', label: 'Manage agents', icon: 'settings-2', run: () => actions.open({ kind: 'manager' }) },
     { group: 'Actions', label: 'New agent', icon: 'plus', run: actions.newAgent },
     { group: 'Actions', label: 'New room', icon: 'plus', run: actions.createRoom },
-    { group: 'Actions', label: theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme', icon: theme === 'light' ? 'moon' : 'sun', run: actions.toggleTheme },
+    ...Object.entries(THEME_ICONS).filter(([id]) => id !== theme).map(([id, icon]) => ({ group: 'Actions', label: `Use ${id} theme`, icon, run: () => actions.pickTheme(id) })),
   ];
   const needle = q.trim().toLowerCase();
   const items = needle ? all.filter((i) => i.label.toLowerCase().includes(needle)) : all;
@@ -35,9 +34,7 @@ export function CommandBar({ agents, rooms, theme, actions, onClose, closing }) 
 
   let lastGroup = null;
   return html`
-    <dialog class="palette" ref=${ref} aria-label="Search or jump to" data-closing=${closing || null}
-      onCancel=${(e) => { e.preventDefault(); onClose(); }}
-      onClick=${(e) => { if (e.target === ref.current) onClose(); }}>
+    <dialog class="palette" ...${props} aria-label="Search or jump to" data-closing=${closing || null}>
       <div class="palette-input">
         <${Icon} name="search" />
         <input autofocus value=${q} placeholder="Search agents, rooms and actions" role="combobox"

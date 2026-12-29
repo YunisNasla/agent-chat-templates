@@ -1,12 +1,12 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, clock, stamp, isAwaiting } from '../ui.js';
+import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, clock, when, stamp, EASE, still } from '../ui.js';
 import { me } from '../data.js';
 
 const MANAGER = { id: 'manager', name: 'Manager' };
 
 // manager: the Manage agents chat, with the built-in manager. It has no agent record, no Details and no name over its messages.
-export function Conversation({ agent, room, manager, agents, messages, typing, detailsOpen, actions }) {
+export function Conversation({ agent, room, manager, agents, messages, typing, drafts, detailsOpen, actions }) {
   const key = agent ? agent.id : manager ? 'manager' : 'room:' + room.id;
   const name = agent ? agent.name : manager ? 'Manage agents' : room.name;
   const scroller = useRef(null);
@@ -14,29 +14,47 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
 
   // Only messages that arrive after the first paint animate in.
   useEffect(() => { requestAnimationFrame(() => setReady(true)); }, []);
-  useEffect(() => {
+
+  // Follow new messages only while the reader is near the bottom. Your own always scrolls down, and so do
+  // the thinking dots as they appear: only something you did here starts them.
+  // seen: the lowest edge of the chat the reader has reached. Only scrolling up lowers it, so neither a smooth scroll
+  // still on its way down nor a growing message box counts as having scrolled up.
+  const seen = useRef(0), top = useRef(0), count = useRef(0), dots = useRef(false);
+  // Read during render: the DOM has not been patched yet. 80px is about a message, and less than one wheel notch (100).
+  const now = scroller.current;
+  const near = !now || now.scrollHeight - Math.max(seen.current, now.scrollTop + now.clientHeight) < 80;
+  useLayoutEffect(() => {
     const el = scroller.current;
+    const mine = messages.length > count.current && messages.at(-1).from === 'me';
+    const started = typing === key && !dots.current;
+    count.current = messages.length;
+    dots.current = typing === key;
+    if (!near && !mine && !started) return;
     el.scrollTo({ top: el.scrollHeight, behavior: ready ? 'smooth' : 'instant' });
-  }, [messages.length, typing]);
+    seen.current = el.scrollHeight;
+  }, [messages.length, typing === key]);
+  const onScroll = (e) => {
+    const el = e.currentTarget, edge = el.scrollTop + el.clientHeight;
+    seen.current = el.scrollTop < top.current ? edge : Math.max(seen.current, edge);
+    top.current = el.scrollTop;
+  };
 
   // Stop replaces Send while anything here is working: this agent's run or reply, or any running agent in the room.
   const runningIds = !room ? [] : agents.filter((a) => !a.deleted && a.status === 'running' && room.members.includes(a.id)).map((a) => a.id);
   const busy = agent ? agent.status === 'running' || typing === key : manager ? typing === key : runningIds.length > 0;
   const stop = () => (agent ? actions.stop(agent.id) : manager ? actions.stop(key) : actions.stopAll(key, runningIds));
-  const sender = (id) => (id === 'me' ? me : id === 'manager' ? MANAGER : agents.find((a) => a.id === id));
-  // An approval card still waiting on you (state null) puts the header in "Awaiting approval".
-  const awaiting = !!agent && isAwaiting(messages);
+  const sender = (id) => (id === 'me' ? me : id === 'manager' ? MANAGER : senderOf(id, agents));
   // A time header goes before any row that comes more than an hour after the last timed row.
   let last = null;
   const rows = messages.map((m, i) => {
     const header = m.at != null && (last == null || m.at - last > 36e5);
     if (m.at != null) last = m.at;
-    return { m, i, header, first: header || m.from !== messages[i - 1]?.from };
+    return { m, header, first: header || m.from !== messages[i - 1]?.from };
   });
 
   return html`
     <div class="conversation">
-      <div class="thread" ref=${scroller} data-ready=${ready}>
+      <div class="thread" ref=${scroller} onScroll=${onScroll} data-ready=${ready}>
         <header class="toolbar">
           ${agent ? html`<${Avatar} agent=${agent} size=${36} />`
             : manager ? html`<span class="side-icon big"><${Icon} name="settings-2" /></span>`
@@ -44,9 +62,9 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
           <div class="toolbar-title">
             <h1>${name}</h1>
             ${agent
-              ? html`<${StatusLine} agent=${agent} live header awaiting=${awaiting} />`
+              ? html`<${StatusLine} agent=${agent} msgs=${messages} header />`
               : manager ? html`<p class="status-line">Set up, edit and audit your agents</p>`
-              : html`<p class="status-line">${room.members.map((m) => { const s = sender(m); return s.icon ? s.name : s.name.split(' ')[0]; }).join(', ')}</p>`}
+              : html`<p class="status-line">${room.members.map((m) => (m === 'me' ? me.name.split(' ')[0] : sender(m).name)).join(', ')}</p>`}
           </div>
           <div class="toolbar-actions">
             ${!manager && html`<button class="icon-btn has-tip" onClick=${actions.toggleDetails} aria-pressed=${detailsOpen} aria-label="Details"><${Icon} name="panel-right" size=${18} /><span class="tip" aria-hidden="true">Details</span></button>`}
@@ -58,17 +76,17 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
         </header>
 
         <ol class="messages" role="list" aria-label="Messages">
-          ${rows.map(({ m, i, header, first }) => html`
-            ${header && html`<li key=${'day' + i} class="day">${stamp(m.at)}</li>`}
-            <${Message} key=${i} m=${m} i=${i} first=${first}
-              sender=${m.from && sender(m.from)} solo=${!room} thread=${key} agent=${agent} actions=${actions} />`)}
+          ${rows.map(({ m, header, first }) => html`
+            ${header && html`<li key=${'day-' + m.id} class="day">${stamp(m.at)}</li>`}
+            <${Message} key=${m.id} m=${m} first=${first}
+              sender=${m.from && sender(m.from)} solo=${m.from === key} thread=${key} agent=${agent} actions=${actions} />`)}
           ${typing === key && html`
             <li class="thinking" data-tint=${agent?.tint} aria-live="polite">
               <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${manager ? 'Thinking' : `${name} is thinking`}</span>
             </li>`}
         </ol>
       </div>
-      <${Composer} key=${key} name=${name} placeholder=${manager ? 'Ask to set up, edit or audit agents' : null} tint=${agent?.tint} isRoom=${!!room} audit=${!!manager} ready=${ready} busy=${busy} onStop=${stop} onSend=${(text) => actions.send(key, text)} />
+      <${Composer} key=${key} thread=${key} drafts=${drafts} name=${name} placeholder=${manager ? 'Ask to set up, edit or audit agents' : null} tint=${agent?.tint} isRoom=${!!room} audit=${!!manager} ready=${ready} busy=${busy} onStop=${stop} onSend=${(text) => actions.send(key, text)} />
     </div>`;
 }
 
@@ -86,12 +104,22 @@ function Text({ text }) {
   });
 }
 
-function Message({ m, i, first, sender, solo, thread, agent, actions }) {
-  if (m.event) return html`<li class="event">${m.event}</li>`;
+// Event rows keep what happened and when; the words are made here. The time header above carries the day.
+// The next run is only mentioned while it is still to come.
+function eventText({ event, at, names, next }) {
+  const time = clock(at);
+  if (event === 'started') return `Run started ${time}`;
+  if (event === 'stopped') return `Stopped ${names ? `${names} ` : ''}by you, ${time}${next > Date.now() ? `. Next run ${when(next)} is still on.` : ''}`;
+  return `Schedule ${event} by you, ${time}`; // paused, resumed
+}
+
+function Message({ m, first, sender, solo, thread, agent, actions }) {
+  if (m.event) return html`<li class="event">${eventText(m)}</li>`;
   if (m.new) return html`<li class="new-divider"><span>New</span></li>`;
   if (!m.from) return null; // a time-only row: its header is all it shows
   if (m.from === 'me') return html`<li class="msg mine" data-first=${first} data-tint=${agent?.tint}><div class="bubble"><${Text} text=${m.text} /></div><span class="sr-only">sent ${clock(m.at)}</span></li>`;
   const isAgent = !!sender.icon;
+  const connected = m.connect && sender.sources?.includes(m.connect.source);
   // solo: one agent (or the manager) in the chat: no picture, name or time over its messages
   return html`
     <li class=${solo ? 'msg solo' : 'msg'} data-first=${first}>
@@ -111,13 +139,13 @@ function Message({ m, i, first, sender, solo, thread, agent, actions }) {
             <h3>${m.card.title}</h3>
             <dl>${m.card.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
           </section>`}
-        ${m.approval && html`<${Approval} a=${m.approval} id=${`approval-${thread}-${i}`} onAnswer=${(choice) => actions.approve(thread, i, choice)} />`}
+        ${m.approval && html`<${Approval} a=${m.approval} id=${'approval-' + m.id} onAnswer=${(choice) => actions.approve(thread, m.id, choice)} />`}
         ${m.connect && html`
           <section class="result-card connect" aria-label=${m.connect.name}>
             <span class="source-icon" data-tint=${sender.tint}><${Icon} name="database" size=${24} /></span>
             <span class="connect-text"><h3>${m.connect.name}</h3><span class="card-meta">${m.connect.desc}</span></span>
-            <button class="btn primary small" disabled=${m.connect.connected} onClick=${() => actions.connect(thread, i)}>
-              ${m.connect.connected ? 'Connected' : 'Connect'}
+            <button class="btn primary small" disabled=${connected} onClick=${() => actions.connect(thread, m.id)}>
+              ${connected ? 'Connected' : 'Connect'}
             </button>
           </section>
           <p class="caption">${m.connect.note}</p>`}
@@ -153,11 +181,9 @@ function Approval({ a, id, onAnswer }) {
     </section>`;
 }
 
-const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'; // --ease-out in tokens.css
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function Composer({ name, placeholder, tint, isRoom, audit, ready, busy, onStop, onSend }) {
-  const [text, setText] = useState('');
+function Composer({ thread, drafts, name, placeholder, tint, isRoom, audit, ready, busy, onStop, onSend }) {
+  const [text, setText] = useState(drafts[thread] ?? '');
+  const write = (t) => { drafts[thread] = t; setText(t); }; // kept in App, so it survives a visit to another chat
   const file = useRef(null);
   const input = useRef(null);
   const box = useRef(null);
@@ -171,7 +197,12 @@ function Composer({ name, placeholder, tint, isRoom, audit, ready, busy, onStop,
     const el = box.current, ta = input.current;
     const was = el.dataset.stack === 'true';
     el.dataset.stack = 'false'; // measure the text in the one-row width, so it only unstacks once it fits there again
-    const s = size.current ??= { one: ta.offsetHeight };
+    if (!size.current) { // measured empty: the box may open with a long draft in it
+      ta.value = '';
+      size.current = { one: ta.offsetHeight };
+      ta.value = text;
+    }
+    const s = size.current;
     const stack = ta.offsetHeight > s.one;
     el.dataset.stack = stack;
     const h = ta.offsetHeight;
@@ -192,25 +223,27 @@ function Composer({ name, placeholder, tint, isRoom, audit, ready, busy, onStop,
     const t = text.trim();
     if (!t || busy) return; // the draft waits until the run ends or is stopped
     onSend(t);
-    setText('');
+    write('');
   };
   // shortcut: sends the file name only; upload once the agent service takes files.
   const attach = (e) => { const f = e.currentTarget.files[0]; if (f) onSend(`Attached ${f.name}`); e.currentTarget.value = ''; };
+  const sendLabel = !busy ? 'Send' : isRoom ? 'Stop all agents' : 'Stop';
   return html`
     <form class="composer" onSubmit=${submit} data-ready=${ready} data-tint=${tint}>
       <div class="composer-box" ref=${box}>
         <input type="file" ref=${file} hidden onChange=${attach} />
-        <button type="button" class="attach" disabled=${busy} onClick=${() => file.current.click()} aria-label="Attach a file" title="Attach a file"><${Icon} name="plus" /></button>
+        <button type="button" class="attach has-tip" disabled=${busy} onClick=${() => file.current.click()} aria-label="Attach a file"><${Icon} name="plus" /><span class="tip" aria-hidden="true">Attach a file</span></button>
         ${audit && html`<button type="button" class="composer-tool has-tip" disabled=${busy} onClick=${() => onSend('/audit')} aria-label="Audit"><${Icon} name="shield-check" /><span class="tip" aria-hidden="true">Audit</span></button>`}
         <label class="sr-only" for="composer-input">${placeholder || `Message ${name}`}</label>
         <textarea id="composer-input" ref=${input} rows="1" placeholder=${placeholder || `Message ${name}`} value=${text}
-          onInput=${(e) => setText(e.currentTarget.value)}
+          onInput=${(e) => write(e.currentTarget.value)}
           onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e); }}></textarea>
-        <button class="send" type=${busy ? 'button' : 'submit'} data-busy=${busy} disabled=${!busy && !text.trim()}
+        <button class="send has-tip" type=${busy ? 'button' : 'submit'} data-busy=${busy} disabled=${!busy && !text.trim()}
           onClick=${busy ? (e) => { e.preventDefault(); onStop(); } : null}
-          aria-label=${busy ? (isRoom ? 'Stop all agents' : 'Stop') : 'Send'} title=${busy ? (isRoom ? 'Stop all agents' : 'Stop') : null}>
+          aria-label=${sendLabel}>
           <span class="send-icon arrow"><${Icon} name="arrow-up" size=${16} /></span>
           <span class="send-icon stop"><${Icon} name="square" size=${12} /></span>
+          <span class="tip" aria-hidden="true">${sendLabel}</span>
         </button>
       </div>
     </form>`;

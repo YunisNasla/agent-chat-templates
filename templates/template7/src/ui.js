@@ -1,6 +1,7 @@
 import { html } from 'htm/preact';
-import { useState, useRef } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { ICONS } from './icons.js';
+import { lookToward, lookAway } from './agent-icons.js';
 import { WEEKDAYS } from './data.js';
 
 // Icon markup comes from our own static modules, never from user or agent text.
@@ -8,7 +9,28 @@ export const Icon = ({ name, size = 16 }) =>
   html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[name] }} />`;
 
-export { Avatar, lookToward, lookAway } from './agent-icons.js';
+export { Avatar } from './agent-icons.js';
+export { lookToward, lookAway };
+
+export const MAX_PINS = 3; // tiles atop the sidebar
+
+// Motion settings for animations started from JS.
+export const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'; // --ease-out in tokens.css
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The hovered item's Roxie turns to look at the pointer. Returns [onPointerMove, onPointerLeave];
+// each call keeps its own Roxie, so two lists on screen don't drop each other's.
+export function pointerLook(selector) {
+  let watching = null;
+  return [
+    (e) => {
+      const svg = e.target.closest(selector)?.querySelector('svg.avatar') || null;
+      if (svg !== watching) { lookAway(watching); watching = svg; }
+      if (svg) lookToward(svg, e);
+    },
+    () => { lookAway(watching); watching = null; },
+  ];
+}
 
 // Every room shares one mark: it only says "this is a room"; the name and last message tell rooms apart.
 // cls: '' (row), 'big' or 'huge' (tile).
@@ -33,83 +55,121 @@ export function usePresence(initial, exitMs = 140) {
   return { open: state !== 'closed', closing: state === 'closing', show, hide, toggle };
 }
 
+// Opens a dialog and closes it. Spread `props` on the <dialog>. Escape and a click outside call leave(), which is close()
+// unless the dialog passes its own onLeave. close(after, how) plays the exit (data-closing = how), then runs `after`.
+export function useSheet(onClose, onLeave) {
+  const ref = useRef(null);
+  const [closing, setClosing] = useState(null);
+  const pressed = useRef(false); // the press started outside the card. Not a double-click's second one: its first may have just opened this
+  const close = (after = onClose, how = true) => { if (closing) return; setClosing(how); setTimeout(after, 140); }; // 140ms = .sheet[data-closing]
+  const leave = () => { if (!closing) (onLeave ?? close)(); };
+  const now = useRef();
+  now.current = leave; // the key listener is added once and must not act on stale values
+  // On the backdrop, not the card's own padding. A dropdown can reach past the card, so the target has to be the dialog too.
+  const outside = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    return e.target === ref.current && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+
+  useEffect(() => {
+    const el = ref.current, from = document.activeElement;
+    el.showModal();
+    // Not the `cancel` event: Chrome closes the dialog on a second Escape even when `cancel` was prevented.
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (!e.repeat && [...document.querySelectorAll('dialog[open]')].at(-1) === el) now.current(); // only the one on top
+    };
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('keydown', onKey); from.focus(); }; // back to where it was, if that's still there
+  }, []);
+
+  return { ref, close, leave, closing, props: {
+    ref, 'data-closing': closing, onMouseDown: (e) => { pressed.current = e.detail < 2 && outside(e); }, onClick: (e) => { if (pressed.current && outside(e)) leave(); },
+  } };
+}
+
 export const PersonAvatar = ({ person, size = 24 }) =>
   html`<span class="person" style=${{ '--size': size + 'px' }} aria-hidden="true">${person.initials}</span>`;
 
-// The signature: one line saying what an agent is doing now and what comes next.
-// Sidebar form: the state and the next run first, so the part that matters survives a narrow column.
-function statusShortLine(a) {
-  const when = (a.next || '').replace(/^(Today|Tomorrow)/, (w) => w.toLowerCase());
-  const next = a.wasPaused ? 'schedule paused'
-    : isManual(a) || !when ? 'runs when you start it' : `next ${when}`;
-  if (a.status === 'running') return `Running · ${next}`;
-  if (a.status === 'paused') return 'Paused';
-  if (a.status === 'failed') return `Failed · ${next}`;
-  return next[0].toUpperCase() + next.slice(1);
+// The agent behind an id, deleted ones included. An id the app doesn't know still gets a name and a person's avatar.
+export const senderOf = (id, agents) => agents.find((a) => a.id === id) ?? { name: 'Unknown sender', initials: '?' };
+
+// How rooms mention an agent. No two agents may share one (AgentSheet).
+// shortcut: derived from the display name (Morning Brief → @morning-brief); read the agent's stored internal name once agents carry one.
+export const handle = (name) => '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// ---- Status: one state per chat, and the words each place uses for it ----
+
+// What one message is waiting on or came to: awaiting, approved, denied, failed, connected, or null when it asks for nothing.
+// A connect card is connected while its source is among the agent's sources, however it got there. Until then it's an offer, not an approval: null.
+function messageState(m, agent) {
+  if (m?.error) return 'failed';
+  if (m?.connect) return agent.sources.includes(m.connect.source) ? 'connected' : null;
+  if (m?.approval) return m.approval.state === 'sending' ? 'approved' : m.approval.state ?? 'awaiting';
+  return null;
+}
+// An Activity row's state: its message's, so it follows your answer.
+export const itemState = (item, threads, agent) => messageState(threads[item.agent]?.find((m) => m.id === item.msg), agent);
+
+// A chat's state, worst first: awaiting, running, failed, paused or ready. An approval waiting on you outranks everything.
+// An error message only records a past run; a.status says how the last one went.
+function chatState(a, msgs = []) {
+  if (msgs.some((m) => messageState(m, a) === 'awaiting')) return 'awaiting';
+  if (a.status === 'running') return 'running';
+  if (a.status === 'failed' || msgs.some((m) => m.approval?.state === 'failed')) return 'failed';
+  return a.status === 'paused' ? 'paused' : 'ready';
 }
 
-export function statusLine(a) {
-  const lc = (t) => (t || '').replace(/^(Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase());
-  const when = lc(a.next), last = lc(a.last);
-  const next = a.wasPaused ? 'schedule paused' // a manual run on a paused agent
-    : isManual(a) || !when ? 'runs when you start it' : `next run ${when}`;
-  if (a.status === 'running') return `${a.doing || 'Working'} · ${next}`;
-  if (a.status === 'paused') return `Paused · last ran ${last}`;
-  if (a.status === 'failed') return `Last run failed ${last} · ${next}`;
-  return `${next[0].toUpperCase() + next.slice(1)} · last ran ${last}`;
+const STATE = { awaiting: 'Awaiting approval', running: 'Running', failed: 'Failed', paused: 'Paused' }; // ready says what comes next instead
+const nextText = (a, lead) => (a.wasPaused ? 'schedule paused' // a manual run on a paused agent
+  : a.next ? `${lead} ${when(a.next)}` : 'runs when you start it');
+
+// Sidebar line for an agent with no messages yet: the state and the next run first, so the part that matters survives a narrow column.
+function statusShortLine(a, state) {
+  const next = nextText(a, 'next');
+  if (state === 'running' || state === 'failed') return `${STATE[state]} · ${next}`;
+  return STATE[state] ?? cap(next);
+}
+
+// That line's tooltip, with the last run too.
+function statusLine(a, state) {
+  const next = nextText(a, 'next run'), last = a.last ? when(a.last) : 'Never';
+  if (state === 'running') return `${a.doing || 'Working'} · ${next}`;
+  if (state === 'failed' && a.status === 'failed') return `Last run failed ${last} · ${next}`;
+  return `${STATE[state] ?? cap(next)} · last ran ${last}`;
 }
 
 // Tooltip for the chat header's Stop button.
 export const stopTitle = (a) => (isManual(a) ? 'Ends this run'
   : a.wasPaused ? 'Ends this run. The schedule stays paused.' : 'Ends this run. Scheduled runs continue.');
 
-// The chat header's state: one word that matches its dot. A waiting approval outranks everything, as it needs you.
-export function headerStatus(a, awaiting) {
-  if (awaiting) return { state: 'awaiting', text: 'Awaiting approval' };
-  if (a.status === 'running') return { state: 'running', text: 'Running task' };
-  if (a.status === 'paused') return { state: 'paused', text: 'Paused' };
-  if (a.status === 'failed') return { state: 'failed', text: `Failed task ${(a.last || '').match(/\d{1,2}:\d{2} [AP]M/)?.[0] ?? ''}`.trim() };
-  return { state: 'ready', text: 'Ready' };
+// The chat header's words for its state; the sidebar's dots and tooltips use them too.
+// The time is the failed run's, so a failed approval has none.
+export function headerStatus(a, msgs) {
+  const state = chatState(a, msgs);
+  const text = state === 'running' ? 'Running task'
+    : state === 'failed' ? (a.status === 'failed' && a.last ? `Failed task ${clock(a.last)}` : 'Failed task')
+    : STATE[state] ?? 'Ready';
+  return { state, text };
 }
 
-// A thread with an approval card still waiting on you (state null). Header and sidebar dots share it via agentState.
-export const isAwaiting = (msgs) => !!msgs?.some((m) => m.approval && !m.approval.state);
-export const agentState = (a, msgs) => headerStatus(a, isAwaiting(msgs));
-
-// An Activity row's state, read from the message it's about so it follows your answer: awaiting, approved, denied, failed, connected or null.
-export function itemState(item, threads) {
-  if (item.failed) return 'failed';
-  const { approval, connect } = threads[item.agent]?.[item.msg] ?? {};
-  if (connect) return connect.connected ? 'connected' : 'awaiting';
-  if (approval) return approval.state === 'sending' ? 'approved' : approval.state ?? 'awaiting';
-  return null;
-}
-
-// Keyed by its text, so each change crossfades in (see .status-text in app.css).
-// header: the chat header's state line (headerStatus); otherwise the sidebar's short line.
-export function StatusLine({ agent, live, short, header, awaiting }) {
-  if (header) {
-    const { state, text } = headerStatus(agent, awaiting);
-    return html`
-      <p class="status-line" data-status=${state} aria-live=${live ? 'polite' : null}>
-        ${state !== 'paused' && html`<${StatusDot} status=${state} />`}<span class="status-text" key=${text}>${text}</span>
-      </p>`;
-  }
-  const full = statusLine(agent);
-  const text = short ? statusShortLine(agent) : full;
+// header: the chat header's state line; otherwise the sidebar's short line. Keyed by its text, so each change in the header crossfades in (.status-text in app.css).
+export function StatusLine({ agent, msgs, header }) {
+  const { state, text: title } = headerStatus(agent, msgs);
+  const text = header ? title : statusShortLine(agent, state);
   return html`
-    <p class="status-line" data-status=${agent.status} aria-live=${live ? 'polite' : null} title=${short ? full : null}>
-      ${(short || agent.status !== 'paused') && html`<${StatusDot} status=${agent.status} />`}<span class="status-text" key=${text}>${!short && agent.status === 'running' && html`<span class="sr-only">Running: </span>`}${text}</span>
+    <p class="status-line" data-status=${state} aria-live=${header ? 'polite' : null} title=${header ? null : statusLine(agent, state)}>
+      ${state !== (header ? 'paused' : 'ready') && html`<${StatusDot} status=${state} />`}<span class="status-text" key=${text}>${text}</span>
     </p>`;
 }
 
-export function statusShort(a) {
-  if (a.status === 'running') return 'Running';
-  if (a.status === 'paused') return 'Paused';
-  if (a.status === 'failed') return 'Failed';
+// Command palette: the state in a word, or the next run at its shortest ("4:00 PM" today, else "Fri").
+export function statusShort(a, msgs) {
+  const state = STATE[chatState(a, msgs)];
+  if (state) return state;
   if (isManual(a)) return 'Manual';
-  const m = a.next.match(/^(.*?)\s*(\d{1,2}:\d{2} [AP]M)$/); // "Today 4:00 PM" -> "4:00 PM", "Fri 9:00 AM" -> "Fri"
-  return !m ? a.next : m[1] === 'Today' ? m[2] : m[1];
+  return !a.next ? '' : daysAway(a.next) === 0 ? clock(a.next) : cap(dayName(a.next));
 }
 
 export const StatusDot = ({ status }) => html`<span class="dot" data-status=${status} aria-hidden="true"></span>`;
@@ -135,38 +195,39 @@ export function scheduleLabel(a) {
   return { 'Mon, Tue, Wed, Thu, Fri, Sat, Sun': 'Every day', 'Mon, Tue, Wed, Thu, Fri': 'Weekdays', 'Sat, Sun': 'Weekends' }[names] ?? names;
 }
 
-const minutes = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+export const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
-// The next time this schedule fires, as a label: "Today 4:00 PM", "Tomorrow …", "Mon …", or "Dec 22 …" a week out.
+// The next time this schedule fires, in ms, or null if it never does.
 // Runs start at From and repeat every `every` minutes while before Until; once a day runs at From only.
 // `now` is a parameter only for testing.
-// shortcut: demo label, not a real scheduler, and nothing stops a run at Until; replace with what the agent service reports.
-export function nextRun(a, now = new Date()) {
-  if (isManual(a)) return '';
-  const from = minutes(a.from), until = minutes(a.until);
-  const today = new Date(now); today.setHours(0, 0, 0, 0);
+// shortcut: a demo stand-in, not a real scheduler, and nothing stops a run at Until; replace with what the agent service reports.
+export function nextRun(a, now = Date.now()) {
+  if (isManual(a)) return null;
+  const from = toMin(a.from), until = toMin(a.until);
   for (let d = 0; d <= 7; d++) {
-    const day = new Date(today); day.setDate(day.getDate() + d);
+    const day = new Date(now); day.setDate(day.getDate() + d);
     if (!a.days.includes(day.getDay())) continue;
     for (let t = from; t === from || (a.every < 1440 && t < until); t += a.every) {
-      const at = new Date(day); at.setMinutes(t);
-      if (at <= now) continue;
-      const hhmm = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
-      const label = d === 0 ? 'Today' : d === 1 ? 'Tomorrow'
-        : d < 7 ? at.toLocaleDateString('en-US', { weekday: 'short' })
-        : at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      return `${label} ${formatTime(hhmm)}`;
+      const at = new Date(day).setHours(0, t, 0, 0); // by the clock, so it holds on daylight-saving days
+      if (at > now) return at;
     }
   }
-  return '';
+  return null;
 }
 
-// Message times. `stamp` heads a chat block: "Today 9:12 AM", "Yesterday 9:12 AM", then "Tue, Dec 16 9:12 AM".
+// ---- Dates: kept as ms and worded here on every draw, so "today" is never yesterday's ----
+
+const midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
+const daysAway = (t) => Math.round((midnight(t) - midnight(Date.now())) / 864e5); // -1 = yesterday. round: DST days are 23 or 25 hours
+export const cap = (text) => text[0].toUpperCase() + text.slice(1);
 export const clock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-export function stamp(t, now = Date.now()) {
-  const midnight = (x) => new Date(x).setHours(0, 0, 0, 0);
-  const days = Math.round((midnight(now) - midnight(t)) / 864e5); // round: DST days are 23 or 25 hours
-  const day = days === 0 ? 'Today' : days === 1 ? 'Yesterday'
-    : new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  return `${day} ${clock(t)}`;
+// "today", "tomorrow", "yesterday", a weekday within a week, then "Dec 22". size: 'short' or 'long' ("Monday", "December 22").
+export function dayName(t, size = 'short') {
+  const d = daysAway(t);
+  return { '-1': 'yesterday', 0: 'today', 1: 'tomorrow' }[d]
+    ?? new Date(t).toLocaleDateString('en-US', Math.abs(d) < 7 ? { weekday: size } : { month: size, day: 'numeric' });
 }
+export const when = (t) => `${dayName(t)} ${clock(t)}`; // mid-sentence: "today 4:00 PM"
+// Heads a chat block: "Today 9:12 AM", "Yesterday 9:12 AM", then "Tue, Dec 16 9:12 AM".
+export const stamp = (t) => `${daysAway(t) > -2 ? cap(dayName(t))
+  : new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} ${clock(t)}`;

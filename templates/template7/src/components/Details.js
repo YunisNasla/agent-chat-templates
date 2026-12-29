@@ -1,7 +1,7 @@
 import { html } from 'htm/preact';
 import { useRef, useEffect } from 'preact/hooks';
-import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, formatTime, isManual, scheduleLabel } from '../ui.js';
-import { me, FREQUENCIES, M365, M365_ACCESS, SOURCES } from '../data.js';
+import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, senderOf, formatTime, isManual, scheduleLabel } from '../ui.js';
+import { me, FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES } from '../data.js';
 
 export function Details({ agent, room, agents, actions, closing }) {
   return html`
@@ -64,7 +64,7 @@ function AgentDetails({ agent: a, actions }) {
         <section>
           <h4 class="group-title">Files & folders</h4>
           <ul class="group folders" role="list">
-            ${a.folders.map((f) => html`<li key=${f.path} title=${f.path}><${Icon} name="folder" />${f.name}<span class="muted push">${f.access === 'write' ? 'Read and write' : 'Read only'}</span></li>`)}
+            ${a.folders.map((f) => html`<li key=${f.path} title=${f.path}><${Icon} name="folder" />${f.name}<span class="muted push">${FOLDER_ACCESS.find(([k]) => k === f.access)?.[1]}</span></li>`)}
           </ul>
         </section>`}
 
@@ -76,7 +76,7 @@ function AgentDetails({ agent: a, actions }) {
 }
 
 function RoomDetails({ room, agents, actions }) {
-  const member = (id) => (id === 'me' ? { ...me, name: me.name + ' (you)' } : agents.find((a) => a.id === id));
+  const member = (id) => (id === 'me' ? { ...me, name: me.name + ' (you)' } : senderOf(id, agents));
   return html`
     <div class="details-body">
       <div class="identity">

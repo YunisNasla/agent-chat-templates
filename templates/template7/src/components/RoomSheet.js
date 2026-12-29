@@ -1,19 +1,15 @@
 import { html } from 'htm/preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { Avatar, Icon } from '../ui.js';
+import { useState } from 'preact/hooks';
+import { Avatar, Icon, handle } from '../ui.js';
 import { MODELS } from '../data.js';
 import { Select } from './Picker.js';
-import { ConfirmDelete } from './ConfirmDelete.js';
+import { ConfirmDelete, useCard } from './ConfirmDelete.js';
 
 const HOPS = [1, 20, 10]; // min, max, default
-// shortcut: derived from the display name (Morning Brief → @morning-brief); read the agent's stored internal name once agents carry one.
-const handle = (name) => '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // New or edit room (`room` set = edit): you and the agents, coordinated by one built-in facilitator.
 // Same dialog and exit as AgentSheet (.sheet in app.css).
 export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
-  const ref = useRef(null);
-  const delRef = useRef(null);
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(room?.name || '');
   const [theme, setTheme] = useState(room?.theme || '');
@@ -22,12 +18,9 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
   const [hops, setHops] = useState(room?.hops ?? HOPS[2]);
   const [error, setError] = useState('');
   const [hopError, setHopError] = useState('');
-  const [closing, setClosing] = useState(false);
-  const close = (after = onClose) => { if (closing) return; setClosing(true); setTimeout(after, 140); };
+  const { ref, close, leave, props, question } = useCard({ name, theme, members, model, hops }, onClose);
   const blocked = !room && !agents.length; // a room needs at least one agent to work with
   const toggle = (id) => setMembers(members.includes(id) ? members.filter((m) => m !== id) : [...members, id]);
-
-  useEffect(() => { ref.current.showModal(); }, []);
 
   const submit = (e) => {
     e.preventDefault();
@@ -42,9 +35,7 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
   };
 
   return html`
-    <dialog class="sheet" ref=${ref} aria-labelledby="room-sheet-title" data-closing=${closing || null}
-      onCancel=${(e) => { e.preventDefault(); close(); }}
-      onClick=${(e) => { if (e.target === ref.current) close(); }}>
+    <dialog class="sheet" ...${props} aria-labelledby="room-sheet-title">
       <form onSubmit=${submit} novalidate>
         <header class="sheet-head">
           <h2 id="room-sheet-title">${room ? 'Edit room' : 'New room'}</h2>
@@ -104,14 +95,13 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
         </div>
 
         <footer class="sheet-foot">
-          ${room && html`<button type="button" class="btn danger" ref=${delRef} onClick=${() => setConfirming(true)}><${Icon} name="trash-2" size=${14} />Delete room</button>`}
-          <button type="button" class="btn soft" onClick=${() => close()}>Cancel</button>
+          ${room && html`<button type="button" class="btn danger" onClick=${() => setConfirming(true)}><${Icon} name="trash-2" size=${14} />Delete room</button>`}
+          <button type="button" class="btn soft" onClick=${leave}>Cancel</button>
           <button type="submit" class="btn ink" disabled=${blocked}>${room ? 'Save' : 'Create room'}</button>
         </footer>
       </form>
     </dialog>
-    ${confirming && html`<${ConfirmDelete} name=${room.name}
-      body="Its conversation goes away for everyone in it. You can't undo this."
-      onConfirm=${() => { setConfirming(false); close(() => onDelete(room.id)); }}
-      onClose=${() => { setConfirming(false); requestAnimationFrame(() => delRef.current?.focus()); }} />`}`;
+    ${confirming && html`<${ConfirmDelete} kind="room" name=${room.name}
+      onConfirm=${() => { setConfirming(false); close(() => onDelete(room.id)); }} onClose=${() => setConfirming(false)} />`}
+    ${question}`;
 }
