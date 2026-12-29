@@ -3,8 +3,9 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from '../ui.js';
 
 // Right-click menu at x/y. items: { label, icon, run, danger, disabled, hint } or 'sep'. A choice has checked (true or false) in place of icon.
+// trigger: the button it hangs from, if any. A press there is left to the button's own click, which closes the menu.
 // onClose(true) also returns focus to whatever opened it (Escape, Tab).
-export function ContextMenu({ x, y, kb, label, items, closing, onClose }) {
+export function ContextMenu({ x, y, kb, trigger, label, items, closing, onClose }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -18,7 +19,7 @@ export function ContextMenu({ x, y, kb, label, items, closing, onClose }) {
     el.style.transformOrigin = `${back ? 'right' : 'left'} ${up ? 'bottom' : 'top'}`;
     (kb ? el.querySelector('.menu-item:not(:disabled)') : el).focus();
 
-    const away = (e) => { if (!el.contains(e.target)) closeRef.current(); };
+    const away = (e) => { if (!el.contains(e.target) && !trigger?.contains(e.target)) closeRef.current(); };
     const quit = () => closeRef.current();
     addEventListener('pointerdown', away, true);
     addEventListener('scroll', quit, true);

@@ -74,7 +74,7 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
   }, [layoutKey]);
 
   // Agents and rooms share one menu and one delete confirmation. `kind` is 'agent' or 'room'.
-  const [menu, setMenu] = useState(null); // { kind, item, x, y, kb, from }
+  const [menu, setMenu] = useState(null); // { kind, item, x, y, kb, from, trigger }
   const [doomed, setDoomed] = useState(null); // { kind, item } waiting on the delete confirmation
   const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
   const openMenu = (kind, item) => (e) => {
@@ -86,9 +86,11 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
     pop.show();
   };
   // The + and theme menus hang from their button, not at the pointer: under +, and over the theme button, where there's no room under it.
+  // A second click on the button closes its menu.
   const openFrom = (kind, name) => (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setMenu({ kind, item: { name }, from: e.currentTarget, kb: e.detail === 0, x: r.left, y: kind === 'theme' ? r.top - 6 : r.bottom + 6, n: (menu?.n || 0) + 1 });
+    const trigger = e.currentTarget, r = trigger.getBoundingClientRect();
+    if (pop.open && !pop.closing && menu.trigger === trigger) return closeMenu(true);
+    setMenu({ kind, item: { name }, from: trigger, trigger, kb: e.detail === 0, x: r.left, y: kind === 'theme' ? r.top - 6 : r.bottom + 6, n: (menu?.n || 0) + 1 });
     pop.show();
   };
   const closeMenu = (refocus) => { pop.hide(); if (refocus === true) menu.from.focus(); };
@@ -208,7 +210,7 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         </button>
       </div>
 
-      ${pop.open && menu && html`<${ContextMenu} key=${menu.n} x=${menu.x} y=${menu.y} kb=${menu.kb} label=${menu.item.name}
+      ${pop.open && menu && html`<${ContextMenu} key=${menu.n} x=${menu.x} y=${menu.y} kb=${menu.kb} trigger=${menu.trigger} label=${menu.item.name}
         items=${menuItems(menu)} closing=${pop.closing} onClose=${closeMenu} />`}
       ${doomed && html`<${ConfirmDelete} kind=${doomed.kind} name=${doomed.item.name}
         onConfirm=${() => { setDoomed(null); remove(doomed); }}
