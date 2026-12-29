@@ -34,8 +34,6 @@ function AgentDetails({ agent: a, actions }) {
         <p class="description">${a.description}</p>
       </div>
 
-      ${a.status === 'failed' && a.error && html`<div class="notice" role="alert"><${Icon} name="circle-alert" /><p>${a.error}</p></div>`}
-
       <section>
         <h4 class="group-title">Schedule</h4>
         <div class="group">

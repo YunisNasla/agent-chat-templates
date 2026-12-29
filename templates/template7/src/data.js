@@ -91,7 +91,6 @@ export const agents = [
   },
   {
     id: 'contracts', name: 'Contract Reader', icon: 'shades', tint: 'teal', status: 'failed',
-    error: 'Couldn\'t open Vendor 7 MSA.pdf. Another program has the file open.',
     description: 'Reads new contracts in your folder and flags clauses that need legal review.',
     instructions: 'Watch Documents\\Contracts. For each new file, list indemnity, liability cap and termination clauses that differ from our standard terms.',
     auto: true, days: [5], every: 1440, from: '09:00', until: '11:00', last: ago(4, 9, 0),

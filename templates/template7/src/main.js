@@ -128,7 +128,7 @@ function App() {
     runNow(id) {
       // A manual run on a paused agent leaves the schedule paused when it ends or is stopped.
       const wasPaused = agents.find((a) => a.id === id).status === 'paused';
-      patchAgent(id, { status: 'running', doing: 'Starting', error: null, wasPaused });
+      patchAgent(id, { status: 'running', doing: 'Starting', wasPaused });
       post(id, { event: 'started' });
       later(id, 1500, () => patchAgent(id, { doing: 'Reading sources' }));
       later(id, 4500, () => {
