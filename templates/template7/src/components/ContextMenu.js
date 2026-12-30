@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from '../ui.js';
 
-// Right-click menu at x/y. items: { label, icon, run, danger, disabled, hint } or 'sep'. A choice has checked (true or false) in place of icon.
+// Right-click menu at x/y. items: { label, icon, run, danger, disabled, hint } or 'sep'.
 // trigger: the button it hangs from, if any. A press there is left to the button's own click, which closes the menu.
 // onClose(true) also returns focus to whatever opened it (Escape, Tab).
 export function ContextMenu({ x, y, kb, trigger, label, items, closing, onClose }) {
@@ -47,10 +47,9 @@ export function ContextMenu({ x, y, kb, trigger, label, items, closing, onClose 
       onKeyDown=${onKeyDown} onPointerLeave=${() => !closing && ref.current.focus()}>
       ${items.map((i) => (i === 'sep'
         ? html`<div class="menu-sep" role="separator"></div>`
-        : html`<button class="menu-item" role=${i.icon ? 'menuitem' : 'menuitemradio'} aria-checked=${i.checked}
+        : html`<button class="menu-item" role="menuitem"
             data-tone=${i.danger ? 'danger' : null} disabled=${i.disabled} onPointerMove=${(e) => e.currentTarget.focus()} onClick=${i.run}>
-            ${i.icon ? html`<${Icon} name=${i.icon} size=${16} />` : html`<span class="picker-check">${i.checked && html`<${Icon} name="check" size=${16} />`}</span>`}
-            <span>${i.label}</span>${i.hint && html`<span class="menu-hint">${i.hint}</span>`}
+            <${Icon} name=${i.icon} size=${16} /><span>${i.label}</span>${i.hint && html`<span class="menu-hint">${i.hint}</span>`}
           </button>`))}
     </div>`;
 }

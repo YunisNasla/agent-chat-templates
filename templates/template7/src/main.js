@@ -11,6 +11,7 @@ import { Welcome } from './components/Welcome.js';
 import { StartPicker } from './components/StartPicker.js';
 import { AgentSheet } from './components/AgentSheet.js';
 import { RoomSheet } from './components/RoomSheet.js';
+import { SettingsSheet } from './components/SettingsSheet.js';
 import { CommandBar } from './components/CommandBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
 import { nextRun, usePresence, MAX_PINS } from './ui.js';
@@ -33,6 +34,10 @@ function App() {
   const [sheet, setSheet] = useState(null); // { agent } to edit, { agent: null, draft?, handoff? } to create
   const [starting, setStarting] = useState(false); // the Create an agent picker is open
   const [roomSheet, setRoomSheet] = useState(null); // { room } to edit, { room: null } to create
+  const [settings, setSettings] = useState(false); // the Settings card is open: true, or 'key' to start in the API key box
+  const [account, setAccount] = useState(demo.account);
+  const [hasKey, setHasKey] = useState(demo.connection.hasKey); // whether one is stored; never the key itself
+  const [defaultModel, setDefaultModel] = useState(demo.MODELS[0][0]); // for agents and rooms that don't pick their own
   const palette = usePresence(false, 160); // 160ms = .palette[data-closing] in app.css
   const [typing, setTyping] = useState(null); // thread key an agent is replying in (thinking dots)
   const [theme, setTheme] = useState(() => applyTheme()); // 'system', 'light' or 'dark' (index.html)
@@ -215,6 +220,17 @@ function App() {
     },
     toggleDetails() { setOverlay(!wide.matches); localStorage.setItem('sa4-details', details.toggle()); },
     pickTheme(t) { localStorage.setItem('sa4-theme', t); flipTheme(); },
+    openSettings() { setSettings(true); },
+    addKey() { setSettings('key'); },
+    keySaved() { setHasKey(true); },
+    setDefaultModel,
+    // shortcut: no real sign-in; Verify and Sign in both just wait a second. Ask Azure once the agent service can.
+    verify() {
+      if (account.state === 'verifying') return;
+      setAccount((a) => ({ ...a, state: 'verifying' }));
+      setTimeout(() => setAccount((a) => (a.state === 'verifying' ? { ...a, state: 'verified' } : a)), 1200); // signed out meanwhile: stays out
+    },
+    signOut() { setAccount((a) => ({ ...a, state: 'out' })); },
     openPalette() { palette.show(); },
   };
 
@@ -227,7 +243,7 @@ function App() {
 
   return html`
     <div class="app" data-details=${showDetails && !details.closing} data-overlay=${overlay || null}>
-      <${Sidebar} agents=${agents} items=${items} threads=${threads} rooms=${rooms} view=${view} theme=${theme} actions=${actions} />
+      <${Sidebar} agents=${agents} items=${items} threads=${threads} rooms=${rooms} view=${view} hasKey=${hasKey} actions=${actions} />
       <main class="main"><${ErrorBoundary} key=${view.kind + view.id}>
         ${view.kind === 'welcome' ? html`<${Welcome} actions=${actions} />`
           : view.kind === 'activity'
@@ -238,16 +254,17 @@ function App() {
               messages=${threads[agent ? agent.id : 'room:' + room.id] || []} typing=${typing} drafts=${drafts.current}
               detailsOpen=${showDetails && !details.closing} actions=${actions} />`}
       <//></main>
-      ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} actions=${actions} />`}
+      ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
       <${Resizer} side="sidebar" />
       ${showDetails && !details.closing && !overlay && html`<${Resizer} side="details" />`}
-      ${sheet && html`<${AgentSheet} agent=${sheet.agent} draft=${sheet.draft} handoff=${sheet.handoff} agents=${live} pinFull=${pinFull} onSave=${actions.save}
+      ${sheet && html`<${AgentSheet} agent=${sheet.agent} draft=${sheet.draft} handoff=${sheet.handoff} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${actions.save}
         onDelete=${(id) => { actions.remove(id); setSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setSheet(null)} />`}
       ${starting && html`<${StartPicker} onPick=${(draft) => setSheet({ agent: null, draft, handoff: true })} onClose=${() => setStarting(false)} />`}
-      ${roomSheet && html`<${RoomSheet} room=${roomSheet.room} rooms=${rooms} agents=${live} onSave=${actions.saveRoom}
+      ${roomSheet && html`<${RoomSheet} room=${roomSheet.room} rooms=${rooms} agents=${live} defaultModel=${defaultModel} onSave=${actions.saveRoom}
         onDelete=${(id) => { actions.removeRoom(id); setRoomSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setRoomSheet(null)} />`}
+      ${settings && html`<${SettingsSheet} atKey=${settings === 'key'} hasKey=${hasKey} account=${account} theme=${theme} defaultModel=${defaultModel} actions=${actions} onClose=${() => setSettings(false)} />`}
       ${palette.open && html`<${CommandBar} closing=${palette.closing} agents=${live} threads=${threads} rooms=${rooms} theme=${theme} actions=${actions} onClose=${palette.hide} />`}
     </div>`;
 }

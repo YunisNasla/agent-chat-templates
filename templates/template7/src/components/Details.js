@@ -1,13 +1,13 @@
 import { html } from 'htm/preact';
 import { useRef, useEffect } from 'preact/hooks';
 import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, senderOf, handle, formatTime, isManual, scheduleLabel } from '../ui.js';
-import { FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES, MODELS } from '../data.js';
+import { FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES, modelOptions } from '../data.js';
 
-export function Details({ agent, room, agents, actions, closing }) {
+export function Details({ agent, room, agents, defaultModel, actions, closing }) {
   return html`
     <aside class="details" aria-label="Details" data-closing=${closing || null}>
       <h2 class="sr-only">Details</h2>
-      ${agent ? html`<${AgentDetails} agent=${agent} actions=${actions} />` : html`<${RoomDetails} room=${room} agents=${agents} actions=${actions} />`}
+      ${agent ? html`<${AgentDetails} agent=${agent} actions=${actions} />` : html`<${RoomDetails} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
     </aside>`;
 }
 
@@ -73,7 +73,7 @@ function AgentDetails({ agent: a, actions }) {
     </div>`;
 }
 
-function RoomDetails({ room, agents, actions }) {
+function RoomDetails({ room, agents, defaultModel, actions }) {
   return html`
     <div class="details-body">
       <div class="identity">
@@ -104,7 +104,7 @@ function RoomDetails({ room, agents, actions }) {
       <section>
         <h4 class="group-title">Facilitator</h4>
         <ul class="group" role="list">
-          <li>Model<span class="muted push">${MODELS.find(([k]) => k === room.model)?.[1]}</span></li>
+          <li>Model<span class="muted push">${modelOptions(defaultModel).find(([k]) => k === room.model)?.[1]}</span></li>
           <li>Hop limit<span class="muted push">${room.hops}</span></li>
         </ul>
       </section>

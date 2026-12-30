@@ -1,6 +1,7 @@
 """Opens the app in a desktop window: pip install -r requirements.txt, then python desktop.py"""
 import logging
 import os
+import subprocess
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -51,6 +52,12 @@ class Api:
         found = [(sub.name, skill_text(sub)) for sub in Path(path).iterdir()]
         return [{'folder': name, 'text': text} for name, text in found if text is not None]
 
+    def open_data_folder(self):
+        if hasattr(os, 'startfile'):  # Windows only
+            os.startfile(DATA)
+        else:
+            subprocess.run(['open', DATA], check=True)
+
     def log_error(self, text):
         logging.error('Page: %s', text)
 
@@ -75,7 +82,7 @@ def main():
                                    background_color=background(), text_select=True, zoomable=True)
     # Not js_api=: that lets the page call through any attribute, such as read_skills.__globals__, and skip the folder check.
     api = Api()
-    window.expose(api.pick_folder, api.read_skills, api.log_error)
+    window.expose(api.pick_folder, api.read_skills, api.open_data_folder, api.log_error)
     webview.start(private_mode=False, storage_path=str(DATA))  # the default storage folder is shared by every pywebview app
 
 

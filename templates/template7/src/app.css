@@ -97,6 +97,7 @@ html[data-resizing]:not([data-snap]) .app { transition: none; }
   display: inline-grid; place-items: center; border-radius: 50%;
   background: var(--color-bg-active); color: var(--color-text-secondary);
   font-size: calc(var(--size) * 0.4); font-weight: var(--weight-semibold); letter-spacing: 0;
+  padding-top: 0.08em; /* capitals sit high in their line, 1px at size 40: this centres them */
 }
 .side-icon { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; color: var(--color-text-secondary); }
 /* In the sidebar, icon rows take the agent avatar's 44px slot so every name starts on one line. */
@@ -209,12 +210,13 @@ html[data-ready] .details .routine-sub {
 .sidebar {
   display: flex; flex-direction: column; min-height: 0;
   background: var(--color-sidebar-tint); color: var(--color-sidebar-text);
-  padding: 15px 13px 8px; /* 15px down: the 36px round buttons centre on the header's 33px line */
+  padding: 15px 13px 0; /* 15px down: the 36px round buttons centre on the header's 33px line */
 }
-/* Grok's top-right round buttons: the Share pill's look as a 36px circle. */
-.side-top { display: flex; justify-content: flex-end; gap: 15px; margin: 0 8px 12px 0; }
+/* Grok's round buttons: the Share pill's look as a 36px circle. Settings at the left; Search and New at the right. */
+.side-top { display: flex; gap: 15px; margin: 0 8px 12px; }
+.side-top > :first-child { margin-right: auto; }
 .btn.pill.side-round { width: 36px; height: 36px; min-width: 0; padding: 0; color: var(--color-text); }
-.side-scroll { flex: 1; overflow-y: auto; min-height: 0; scroll-padding-top: 31px; } /* a row reached by keyboard stops below the fade */
+.side-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 8px; scroll-padding: 31px 0 8px; } /* a row reached by keyboard stops below the fade */
 /* Scrolled rows dissolve into the ground under Search and New, as in Grok Bot (a straight fade, 31px). It grows
    down from the edge over the first 16px of scrolling: none at rest, and no hard line even
    when the list barely scrolls. z-index: over the avatars (1), under the tips (3). */
@@ -273,10 +275,29 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
    the title 5px down: 23 from a row to its capitals, 15 from its baseline to the next row. */
 .side-head { display: flex; align-items: center; padding: 13px 2px 5.5px 9px; box-sizing: content-box; min-height: 30px; }
 .side-head h2 { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); font-weight: var(--weight-regular); color: var(--color-sidebar-text-secondary); }
-.side-foot .icon-btn.small { width: 30px; height: 30px; }
-.side-foot { --tip-from: -50% 4px; }
-.side-foot .tip { top: auto; bottom: calc(100% + 6px); transform-origin: bottom center; } /* above: the window ends below */
 .sidebar ul { display: grid; gap: 5px; }
+/* No API key: the red notice as a button, pinned under the list until a key is saved. It rises in once, shortly after the
+   app opens; its space is there from the start. Rows scrolling behind it fade over its top 16px. */
+.key-note {
+  position: relative; z-index: 2; flex: none; width: 100%; margin-bottom: 13px; text-align: left; border-radius: var(--radius-xl);
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out),
+    opacity var(--duration-medium) var(--ease-out) 400ms, translate var(--duration-medium) var(--ease-out) 400ms;
+  @starting-style { opacity: 0; translate: 0 8px; }
+}
+.key-note::before {
+  content: ""; position: absolute; inset: -16px 0 auto; height: 16px; pointer-events: none;
+  background: linear-gradient(transparent, var(--color-sidebar-tint));
+}
+.sidebar:has(.key-note[data-on="true"]) .side-scroll { padding-bottom: 16px; scroll-padding-bottom: 16px; }
+.key-text { flex: 1; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); }
+.key-hint { display: block; text-wrap: balance; font-size: var(--text-caption); line-height: var(--leading-caption); color: color-mix(in srgb, var(--color-text) 65%, transparent); } /* the usual grey is 4.4:1 on the red */
+.key-note .tip { display: none; } /* only the icon rail needs it */
+.key-note:active { scale: 0.97; }
+@media (hover: hover) { .key-note:hover { background: color-mix(in srgb, var(--color-danger) 16%, transparent); } }
+.key-note[data-on="false"] {
+  display: none; opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+}
 .side-row {
   position: relative; display: flex; align-items: center; gap: 9px;
   height: 38px; padding: 0 10px 0 7px; border-radius: var(--radius-xl);
@@ -325,11 +346,6 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 }
 .checks label:has(:disabled) { cursor: default; color: var(--color-text-secondary); }
 .checks input:disabled { opacity: 0.42; }
-.side-foot {
-  display: flex; align-items: center; justify-content: flex-end;
-  margin-top: 8px; padding: 10px 4px 2px;
-  border-top: 0.5px solid var(--color-sidebar-separator);
-}
 
 /* ---------- Conversation ---------- */
 .conversation { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
@@ -733,7 +749,7 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .sheet[data-handoff]::backdrop { @starting-style { opacity: 1; } }
 /* Create an agent: the settings card's width, so the handoff swaps cards of one footprint. */
 .start-picker { width: min(820px, 100vw - 32px); overflow-y: auto; }
-.start-picker .sheet-head .icon-btn { margin-left: auto; margin-right: -8px; }
+:is(.start-picker, .settings) .sheet-head .icon-btn { margin-left: auto; margin-right: -8px; }
 .start-body { display: grid; gap: 20px; padding: 0 24px 24px; }
 .start-body .section-intro { margin-top: -12px; }
 .start-body .welcome-grid { margin-top: 0; }
@@ -908,6 +924,22 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .facilitator .row-select { margin: 0 0 0 auto; } /* .field resets margin, so .push alone loses */
 .sheet-foot .btn.danger { margin-right: auto; } /* Delete room sits alone on the left, away from Save */
 .field.hop-field input { width: 96px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Settings card (SettingsSheet.js) ---------- */
+.settings .sheet-body { gap: 24px; padding-bottom: 24px; }
+.settings .card-section > .btn { justify-self: start; }
+.settings .card-section > .field, .settings .field + .callout { margin-top: 6px; } /* 16px between fields, as in the room card */
+.settings label:has(.push) { display: flex; }
+.settings label .push { font-weight: var(--weight-regular); }
+.settings .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.settings .field input[readonly] { background: var(--color-bg-tertiary); color: var(--color-text-secondary); text-overflow: ellipsis; }
+.account { flex-wrap: wrap; } /* narrow windows: the buttons drop below the name */
+.account .source-text { flex-basis: 180px; }
+.account .field-hint { display: flex; align-items: center; gap: 4px; line-height: var(--leading-caption); } /* the email's line height */
+.account .field-hint:has(svg) { color: var(--color-text-success); } /* verified: the only state with a check */
+.account .field-hint svg { flex: none; }
+.account .source-desc { overflow-wrap: anywhere; }
+.account-actions { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- Agent card (AgentSheet.js): a nav column of pages beside one page at a time ----------
    Fixed size, so switching pages never resizes the card. The nav is the sidebar in miniature. */
@@ -1177,10 +1209,11 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
    full sidebar's sizes; only the pinned avatars step down to the rows' 44. */
 html[data-rail] {
   .side-top { flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; }
-  :is(.side-top, .side-foot) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
-  :is(.side-top, .side-foot) .tip { top: 50%; bottom: auto; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
+  .side-top > :first-child { margin-right: 0; }
+  :is(.side-top, .key-note) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
+  :is(.side-top, .key-note) .tip { top: 50%; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
   .side-head h2, .side-row > .side-name, .side-meta { display: none; }
-  .side-text, .pin-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* as .sr-only: still read out */
+  .side-text, .pin-name, .key-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* as .sr-only: still read out */
   /* The list runs edge to edge, with the scrollbar's lane kept on both sides so the icons stay centred under Search
      and New. The scrollbar is see-through until the pointer is over the list, then sits against the chat's edge. */
   .side-scroll { margin-inline: -13px; scrollbar-gutter: stable both-edges; scrollbar-color: transparent transparent; }
@@ -1197,7 +1230,9 @@ html[data-rail] {
      agents do and the 16px still reads as a break. */
   .side-head { justify-content: center; min-height: 0; padding: 8px 0; }
   .side-row.room-row { height: 38px; min-height: 0; padding-block: 0; }
-  .side-foot { flex-direction: column; padding: 10px 0 2px; }
+  .key-note { width: 44px; margin-inline: auto; padding: 14px; }
+  .key-note svg { margin: 0; }
+  .key-note .tip { display: block; }
 }
 @media (max-width: 760px) {
   .messages, .activity, .welcome { width: calc(100% - 32px); }
@@ -1228,7 +1263,8 @@ html[data-rail] {
   .send-icon { scale: 1 !important; rotate: none !important; filter: none !important; }
   .segmented::before, .app { transition: none; }
   .dots i, :is(.toolbar, .pin-avatar, .row-avatar) .dot { animation: none; }
-  .pin:active { scale: 1; }
+  :is(.pin, .key-note):active { scale: 1; }
+  .key-note { @starting-style { opacity: 0; translate: none; } }
   .count[data-on="false"] { scale: 1; }
   html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 1; } }
   .menu { @starting-style { opacity: 0; scale: 1; } }
@@ -1247,7 +1283,7 @@ html[data-rail] {
 @media (forced-colors: active) {
   /* Edges */
   :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
-    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .palette, .menu, .peek, .app[data-overlay] .details) { border: 1px solid; }
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .palette, .menu, .peek, .key-note, .app[data-overlay] .details) { border: 1px solid; }
   .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
   /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
   :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),

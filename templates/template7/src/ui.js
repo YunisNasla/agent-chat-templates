@@ -89,8 +89,18 @@ export function useSheet(onClose, onLeave) {
   } };
 }
 
-export const PersonAvatar = ({ person, size = 24 }) =>
-  html`<span class="person" style=${{ '--size': size + 'px' }} aria-hidden="true">${person.initials}</span>`;
+// The browser centres a letter's spacing, not its shape, so an R, L or Y leans to one side. How far the drawn
+// letters sit right of the middle, in em; padding twice that on the right centres them.
+const pen = document.createElement('canvas').getContext('2d');
+function lean(text) {
+  pen.font = '582 100px Geist'; // .person's font: --weight-semibold in tokens.css
+  const m = pen.measureText(text);
+  return (m.actualBoundingBoxRight - m.actualBoundingBoxLeft - m.width) / 200;
+}
+export const PersonAvatar = ({ person, size = 24 }) => {
+  const pad = lean(person.initials) * 2;
+  return html`<span class="person" style=${{ '--size': size + 'px', paddingRight: Math.max(pad, 0) + 'em', paddingLeft: Math.max(-pad, 0) + 'em' }} aria-hidden="true">${person.initials}</span>`;
+};
 
 // The agent behind an id, deleted ones included. An id the app doesn't know still gets a name and a "?" circle (PersonAvatar).
 export const senderOf = (id, agents) => agents.find((a) => a.id === id) ?? { name: 'Unknown sender', initials: '?' };

@@ -1,7 +1,7 @@
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
 import { Avatar, Icon, handle } from '../ui.js';
-import { MODELS } from '../data.js';
+import { modelOptions } from '../data.js';
 import { Select } from './Picker.js';
 import { ConfirmDelete, useCard } from './ConfirmDelete.js';
 
@@ -9,7 +9,7 @@ const HOPS = [1, 20, 10]; // min, max, default
 
 // New or edit room (`room` set = edit): you and the agents, coordinated by one built-in facilitator.
 // Same dialog and exit as AgentSheet (.sheet in app.css).
-export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
+export function RoomSheet({ room, rooms, agents, defaultModel, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState(room?.name || '');
   const [theme, setTheme] = useState(room?.theme || '');
@@ -77,7 +77,7 @@ export function RoomSheet({ room, rooms, agents, onSave, onDelete, onClose }) {
               </div>
               <div>
                 <label for="room-model">Model</label>
-                <div class="field row-select"><${Select} id="room-model" label="Facilitator model" value=${model} options=${MODELS} onChange=${setModel} /></div>
+                <div class="field row-select"><${Select} id="room-model" label="Facilitator model" value=${model} options=${modelOptions(defaultModel)} onChange=${setModel} /></div>
               </div>
             </div>
             <p class="field-hint" id="room-fac-hint">Every room includes one built-in facilitator that coordinates the agents. The model is used by the facilitator only.</p>

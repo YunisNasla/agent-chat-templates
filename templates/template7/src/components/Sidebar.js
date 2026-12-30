@@ -1,7 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useRef, useLayoutEffect } from 'preact/hooks';
-import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, cap, MAX_PINS, EASE, still } from '../ui.js';
-import { THEME_ICONS } from '../icons.js';
+import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, MAX_PINS, EASE, still } from '../ui.js';
 import { ContextMenu } from './ContextMenu.js';
 import { ConfirmDelete } from './ConfirmDelete.js';
 
@@ -57,7 +56,7 @@ const roomSaid = (msgs = [], agents) => {
 };
 
 // agents: all of them, deleted ones too, so a room's last message keeps its sender's name.
-export function Sidebar({ agents, items, threads, rooms, view, theme, actions }) {
+export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }) {
   const on = (kind, id) => view.kind === kind && view.id === id;
   const pinned = agents.filter((a) => a.pinned).sort((a, b) => a.pinned - b.pinned);
   const rest = agents.filter((a) => !a.pinned && !a.deleted);
@@ -65,6 +64,7 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
   const go = (next) => () => { hidePeek(); actions.open(next); };
 
   const scroll = useRef(null);
+  const gear = useRef(null);
   const shot = useRef({ key: null, rects: null });
   const layoutKey = [pinned, rest, rooms].map((list) => list.map((x) => x.id).join()).join('|');
   // Read the old layout here, during render: the DOM has not been patched yet. Only list changes trigger it.
@@ -112,14 +112,15 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
     setMenu({ kind, item, from: e.currentTarget, kb, x: kb ? r.left + 12 : e.clientX, y: kb ? r.bottom - 4 : e.clientY, n: (menu?.n || 0) + 1 });
     pop.show();
   };
-  // The + and theme menus hang from their button, not at the pointer: under +, and over the theme button, where there's no room under it.
-  // A second click on the button closes its menu.
+  // The + menu hangs under its button, not at the pointer. A second click on the button closes it.
   const openFrom = (kind, name) => (e) => {
     const trigger = e.currentTarget, r = trigger.getBoundingClientRect();
     if (pop.open && !pop.closing && menu.trigger === trigger) return closeMenu(true);
-    setMenu({ kind, item: { name }, from: trigger, trigger, kb: e.detail === 0, x: r.left, y: kind === 'theme' ? r.top - 6 : r.bottom + 6, n: (menu?.n || 0) + 1 });
+    setMenu({ kind, item: { name }, from: trigger, trigger, kb: e.detail === 0, x: r.left, y: r.bottom + 6, n: (menu?.n || 0) + 1 });
     pop.show();
   };
+  // Focus moves to the gear first, so it returns there when Settings closes: by then the note may be gone.
+  const addKey = () => { gear.current.focus(); actions.addKey(); };
   const closeMenu = (refocus) => { pop.hide(); if (refocus === true) menu.from.focus(); };
   // Act first, then fade the menu out, so nothing waits on the exit.
   const pick = (fn) => () => { fn(); pop.hide(); };
@@ -141,8 +142,6 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
       { label: 'New agent', icon: 'bot', run: pick(actions.newAgent) },
       { label: 'New room', icon: 'messages-square', run: pick(actions.createRoom) }, // the rooms' own mark (RoomMark)
     ];
-    if (kind === 'theme') return Object.keys(THEME_ICONS).map((id) => (
-      { label: cap(id), checked: id === theme, run: () => { actions.pickTheme(id); closeMenu(true); } }));
     if (kind === 'room') return [
       { label: 'Edit room', icon: 'pencil', run: pick(() => actions.editRoom(a)) },
       'sep',
@@ -161,6 +160,9 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
   return html`
     <nav class="sidebar" aria-label="Rooms and agents">
       <div class="side-top">
+        <button ref=${gear} class="btn pill side-round has-tip" onClick=${actions.openSettings} aria-label="Settings" aria-haspopup="dialog">
+          <${Icon} name="settings" size=${16} /><span class="tip" aria-hidden="true">Settings</span>
+        </button>
         <button class="btn pill side-round has-tip" onClick=${actions.openPalette} aria-label="Search or jump to" aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'}>
           <${Icon} name="magnifier" size=${16} /><span class="tip" aria-hidden="true">Search</span>
         </button>
@@ -230,11 +232,11 @@ export function Sidebar({ agents, items, threads, rooms, view, theme, actions })
         </ul>
       </div>
 
-      <div class="side-foot">
-        <button class="icon-btn small has-tip" onClick=${openFrom('theme', 'Theme')} aria-label=${`Theme: ${cap(theme)}`} aria-haspopup="menu" aria-expanded=${!!(pop.open && menu?.kind === 'theme')}>
-          <${Icon} name=${THEME_ICONS[theme]} size=${14} /><span class="tip" aria-hidden="true">Theme</span>
-        </button>
-      </div>
+      <button class="notice key-note has-tip" data-on=${!hasKey} onClick=${addKey} aria-haspopup="dialog">
+        <${Icon} name="circle-alert" size=${16} />
+        <span class="key-text">No API key configured<span class="key-hint">Add one in Settings → API key</span></span>
+        <span class="tip" aria-hidden="true">No API key configured</span>
+      </button>
 
       ${box.open && peeked && html`
         <div class="peek" aria-hidden="true" data-closing=${box.closing || null} style=${{ left: peek.x + 'px', top: peek.y + 'px' }}>

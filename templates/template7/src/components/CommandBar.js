@@ -15,6 +15,7 @@ export function CommandBar({ agents, threads, rooms, theme, actions, onClose, cl
     { group: 'Actions', label: 'Manage agents', icon: 'settings-2', run: () => actions.open({ kind: 'manager' }) },
     { group: 'Actions', label: 'New agent', icon: 'plus', run: actions.newAgent },
     { group: 'Actions', label: 'New room', icon: 'plus', run: actions.createRoom },
+    { group: 'Actions', label: 'Settings', icon: 'settings', run: actions.openSettings },
     ...Object.entries(THEME_ICONS).filter(([id]) => id !== theme).map(([id, icon]) => ({ group: 'Actions', label: `Use ${id} theme`, icon, run: () => actions.pickTheme(id) })),
   ];
   const needle = q.trim().toLowerCase();

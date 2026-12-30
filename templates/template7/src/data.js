@@ -31,7 +31,12 @@ export const SOURCES = [
   { id: 'vendor', icon: 'handshake', name: 'Vendor', desc: 'Vendor data' },
 ];
 // Dropdown options for the agent card, as [value, label]. Values are the manifest's.
-export const MODELS = [['', 'Default (Luna)'], ['gpt-5.6-luna', 'GPT-5.6 Luna'], ['amazon-ergo', 'Amazon Ergo'], ['muse-glimmer', 'Muse Glimmer']];
+export const MODELS = [['gpt-5.6-luna', 'GPT-5.6 Luna', 'Luna'], ['amazon-ergo', 'Amazon Ergo'], ['muse-glimmer', 'Muse Glimmer']]; // a third item is the short name
+// An agent's or facilitator's choices: '' follows the default model picked in Settings, and names it.
+export const modelOptions = (defaultId) => {
+  const [, name, short = name] = MODELS.find(([id]) => id === defaultId);
+  return [['', `Default (${short})`], ...MODELS];
+};
 export const M365_ACCESS = [['read_only', 'Read only'], ['read_write', 'Read and write']];
 export const FOLDER_ACCESS = [['read', 'Read only'], ['write', 'Read and write']];
 export const NEW_FILES = [['allow', 'Save automatically'], ['ask', 'Ask me first']];
@@ -42,6 +47,12 @@ export const FREQUENCIES = [[15, 'Every 15 minutes'], [30, 'Every 30 minutes'], 
   [240, 'Every 4 hours'], [480, 'Every 8 hours'], [1440, 'Once a day']];
 // Day buttons, Monday first. Numbers are Date.getDay() (0 = Sunday).
 export const WEEKDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+
+// Settings: who is signed in, and the connection built into the release. Shown nowhere else.
+// state: 'verified', 'verifying' or 'out'.
+export const account = { name: 'Riley Park', initials: 'RP', email: 'riley.park@example.com', state: 'verified' };
+// shortcut: hasKey is a sample; ask the credential manager at startup once the agent service can.
+export const connection = { hasKey: false, profile: 'default', gateway: 'https://gateway.example.com/api', tools: 'https://tools.example.com', m365: '' };
 
 // Welcome page templates: name and description only; the New agent sheet fills in the rest.
 export const TEMPLATES = [

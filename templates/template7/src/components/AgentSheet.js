@@ -2,7 +2,7 @@ import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Avatar, Icon, handle, toMin } from '../ui.js';
 import { TINTS } from '../agent-icons.js';
-import { M365, SOURCES, MODELS, M365_ACCESS, FOLDER_ACCESS, NEW_FILES, EXISTING_FILES, NOTIFY_LEVELS, FREQUENCIES, WEEKDAYS } from '../data.js';
+import { M365, SOURCES, modelOptions, M365_ACCESS, FOLDER_ACCESS, NEW_FILES, EXISTING_FILES, NOTIFY_LEVELS, FREQUENCIES, WEEKDAYS } from '../data.js';
 import { Select, TimePicker, IconPicker } from './Picker.js';
 import { ConfirmDelete, useCard } from './ConfirmDelete.js';
 import { canPickFolder, pickFolder, pickSkills, logError } from '../desktop.js';
@@ -109,7 +109,7 @@ const RowSelect = ({ id, label, ...props }) => html`
 
 const Callout = ({ children }) => html`<div class="callout"><${Icon} name="info" /><p>${children}</p></div>`;
 
-export function AgentSheet({ agent, draft, handoff, agents, pinFull, onSave, onDelete, onClose }) {
+export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFull, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const pageRef = useRef(null);
   // A new agent starts on a random color (or a welcome template's name, description, Roxie and color); editing keeps the agent's own, and fields it lacks take the defaults.
@@ -261,7 +261,7 @@ export function AgentSheet({ agent, draft, handoff, agents, pinFull, onSave, onD
     model: () => html`
       <div class="field">
         <label class="sr-only" for="agent-model">Model</label>
-        <${Select} id="agent-model" label="Model" value=${v.model} options=${MODELS} onChange=${(model) => put({ model })} />
+        <${Select} id="agent-model" label="Model" value=${v.model} options=${modelOptions(defaultModel)} onChange=${(model) => put({ model })} />
         <p class="field-hint">Leave this on “Default” to follow your global choice.</p>
       </div>
       <section class="card-section">

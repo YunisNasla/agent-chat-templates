@@ -18,6 +18,9 @@ export async function pickFolder() {
   return dir && { name: dir.name, path: guessPath(dir) };
 }
 
+// The app's own data folder, in Explorer or Finder. Does nothing in a browser.
+export const openDataFolder = () => api()?.open_data_folder();
+
 // { path, skills: [{ name, description }] }, or null if cancelled. onReading runs once a folder is chosen, before it is scanned.
 export async function pickSkills(onReading) {
   const desktop = api();
