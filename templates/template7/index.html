@@ -7,10 +7,12 @@
   <script>
     // Here, not in main.js: it has to run before the first paint, or a dark start flashes light. main.js calls it again
     // on every change, so the saved setting is read only here. Returns the setting: 'system', 'light' or 'dark'.
+    // The accent goes with it: 'bot' (each agent's own color) or 'black'.
     function applyTheme() {
       const theme = localStorage.getItem('sa4-theme') || 'system';
       document.documentElement.dataset.theme = theme !== 'system' ? theme
         : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.accent = localStorage.getItem('sa4-accent') || 'bot';
       return theme;
     }
     applyTheme();

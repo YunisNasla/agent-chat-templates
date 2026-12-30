@@ -7,6 +7,7 @@ import { Select } from './Picker.js';
 import { openDataFolder, logError } from '../desktop.js';
 
 const THEMES = Object.entries(THEME_ICONS);
+const ACCENTS = ['bot', 'black']; // 'black' is shown as Neutral: it's gray and white in dark mode
 const SKILLS = SOURCES.filter((s) => s.guidance).length; // each managed skill comes with a source
 
 // Built into the release, so read-only: shown to be read and copied. [id, label, value, hint]
@@ -21,7 +22,7 @@ const Note = ({ icon, children }) => html`<div class="callout"><${Icon} name=${i
 
 // The gear at the top of the sidebar. Everything here applies at once, so there is no footer. Same dialog and exit as RoomSheet (.sheet in app.css).
 // shortcut: Launch Tutorial does nothing yet; give it an onClick once the guided tour exists.
-export function SettingsSheet({ atKey, hasKey, account, theme, defaultModel, actions, onClose }) {
+export function SettingsSheet({ atKey, hasKey, account, theme, accent, defaultModel, actions, onClose }) {
   const [apiKey, setApiKey] = useState(''); // only what's being typed: the stored key never reaches the page
   const [saved, setSaved] = useState(false);
   const [folderError, setFolderError] = useState('');
@@ -70,9 +71,20 @@ export function SettingsSheet({ atKey, hasKey, account, theme, defaultModel, act
           <//>
 
           <${Section} title="Appearance">
-            <div class="segmented" role="radiogroup" aria-label="Theme" style=${{ '--i': THEMES.findIndex(([id]) => id === theme), '--n': THEMES.length }}>
-              ${THEMES.map(([id, icon]) => html`
-                <button type="button" role="radio" aria-checked=${theme === id} onClick=${() => actions.pickTheme(id)}><${Icon} name=${icon} size=${14} />${cap(id)}</button>`)}
+            <div class="field">
+              <span class="field-label" id="set-theme">Theme</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="set-theme" style=${{ '--i': THEMES.findIndex(([id]) => id === theme), '--n': THEMES.length }}>
+                ${THEMES.map(([id, icon]) => html`
+                  <button type="button" role="radio" aria-checked=${theme === id} onClick=${() => actions.pickTheme(id)}><${Icon} name=${icon} size=${14} />${cap(id)}</button>`)}
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label" id="set-accent">Accent</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="set-accent" aria-describedby="set-accent-hint" style=${{ '--i': ACCENTS.indexOf(accent), '--n': ACCENTS.length }}>
+                <button type="button" role="radio" aria-checked=${accent === 'bot'} onClick=${() => actions.pickAccent('bot')}><${Icon} name="bot" size=${14} />Bot color</button>
+                <button type="button" role="radio" aria-checked=${accent === 'black'} onClick=${() => actions.pickAccent('black')}><span class="black-dot"></span>Neutral</button>
+              </div>
+              <p class="field-hint" id="set-accent-hint">For your messages, send button and selected pin.</p>
             </div>
           <//>
 

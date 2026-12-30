@@ -240,6 +240,7 @@ html[data-ready] .details .routine-sub {
 }
 .pin:active { scale: 0.97; }
 .pin[aria-current="page"] { background: color-mix(in srgb, var(--tint) 16%, transparent); }
+[data-accent="black"] .pin[aria-current="page"] { background: var(--color-sidebar-selected); }
 /* z-index: an avatar flying between a row and a tile (Sidebar.js flip) passes over the rows it crosses. */
 .pin-avatar, .row-avatar { display: block; position: relative; z-index: 1; flex: none; }
 .pin-avatar .avatar { width: 56px; height: 56px; }
@@ -247,8 +248,8 @@ html[data-ready] .details .routine-sub {
 /* Every agent avatar carries its state dot, cut out of the avatar by a ring in the colour behind it (--dot-ring follows the row). */
 :is(.pin-avatar, .row-avatar) .dot { position: absolute; right: -1px; bottom: 1px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--dot-ring, var(--color-sidebar-tint)); }
 .row-avatar .dot { width: 8px; height: 8px; } /* a step smaller beside the 44px row avatars than on the pinned tiles */
-.side-row[aria-current="page"] { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #0a0a0a 6%); } /* renders as the pill: 232 */
-[data-theme="dark"] .side-row[aria-current="page"] { --dot-ring: var(--color-sidebar-selected); }
+.side-row[aria-current="page"], [data-accent="black"] .pin[aria-current="page"] { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #0a0a0a 6%); } /* renders as the pill: 232 */
+[data-theme="dark"] .side-row[aria-current="page"], [data-theme="dark"][data-accent="black"] .pin[aria-current="page"] { --dot-ring: var(--color-sidebar-selected); }
 @media (hover: hover) {
   .side-row:not([aria-current]):hover { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #0a0a0a 4%); }
   [data-theme="dark"] .side-row:not([aria-current]):hover { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #fff 5%); }
@@ -399,9 +400,9 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 /* Your bubble carries Grok's faint top-to-bottom sheen (the *-sheen tokens). */
 .msg.mine .bubble { background: var(--color-bubble-user-sheen); color: var(--color-bubble-user-ink); }
 /* In an agent's thread your bubble and the send button take its bubble shade (Grok's, a touch darker than the tint), with white text.
-   Rooms (no agent) and ink agents keep the default. The send button stays flat so it keeps its grey → color fade. */
-.msg.mine[data-tint]:not([data-tint="ink"]) .bubble { background: var(--bubble-sheen); color: #fff; }
-.composer[data-tint]:not([data-tint="ink"]) .send:not(:disabled) { background: var(--bubble-tint); color: #fff; }
+   Rooms (no agent), ink agents and the Neutral accent (Settings) keep the default. The send button stays flat so it keeps its grey → color fade. */
+:root:not([data-accent="black"]) .msg.mine[data-tint]:not([data-tint="ink"]) .bubble { background: var(--bubble-sheen); color: #fff; }
+:root:not([data-accent="black"]) .composer[data-tint]:not([data-tint="ink"]) .send:not(:disabled) { background: var(--bubble-tint); color: #fff; }
 .bubble :is(p, ul) + :is(p, ul) { margin-top: 10px; }
 .bubble ul { padding-left: 18px; list-style: disc; }
 .bubble li::marker { color: var(--color-text-secondary); }
@@ -479,6 +480,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .thinking > span:last-child { text-box: trim-both cap alphabetic; }
 .dots { display: flex; gap: 4px; align-items: center; }
 .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--tint, var(--color-text-secondary)); animation: pulse 1.2s infinite var(--ease-out); }
+[data-accent="black"] .thinking { --tint: initial; } /* grey dots, as in rooms */
 .dots i:nth-child(2) { animation-delay: 0.15s; }
 .dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes pulse { 0%, 100% { opacity: 0.45; transform: scale(0.9); } 40% { opacity: 1; transform: scale(1.25); } }
@@ -932,6 +934,7 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .settings label:has(.push) { display: flex; }
 .settings label .push { font-weight: var(--weight-regular); }
 .settings .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.black-dot { width: 12px; height: 12px; border: 1px solid transparent; border-radius: 50%; background: var(--color-bubble-user-sheen) border-box; } /* the border is a ring in Windows contrast themes, which drop the fill */
 .settings .field input[readonly] { background: var(--color-bg-tertiary); color: var(--color-text-secondary); text-overflow: ellipsis; }
 .account { flex-wrap: wrap; } /* narrow windows: the buttons drop below the name */
 .account .source-text { flex-basis: 180px; }

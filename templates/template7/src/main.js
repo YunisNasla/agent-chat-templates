@@ -41,6 +41,7 @@ function App() {
   const palette = usePresence(false, 160); // 160ms = .palette[data-closing] in app.css
   const [typing, setTyping] = useState(null); // thread key an agent is replying in (thinking dots)
   const [theme, setTheme] = useState(() => applyTheme()); // 'system', 'light' or 'dark' (index.html)
+  const [accent, setAccent] = useState(document.documentElement.dataset.accent); // 'bot' or 'black' (index.html)
   const [, setToday] = useState(() => new Date().toDateString()); // only its change matters: it redraws the day labels
   const drafts = useRef({}); // unsent text by thread key. A ref, so typing redraws only the message box
   const timers = useRef({}); // pending timeouts by agent id, so Stop can cancel a run or reply
@@ -220,6 +221,7 @@ function App() {
     },
     toggleDetails() { setOverlay(!wide.matches); localStorage.setItem('sa4-details', details.toggle()); },
     pickTheme(t) { localStorage.setItem('sa4-theme', t); flipTheme(); },
+    pickAccent(a) { localStorage.setItem('sa4-accent', a); flipTheme(); setAccent(a); },
     openSettings() { setSettings(true); },
     addKey() { setSettings('key'); },
     keySaved() { setHasKey(true); },
@@ -264,7 +266,7 @@ function App() {
       ${roomSheet && html`<${RoomSheet} room=${roomSheet.room} rooms=${rooms} agents=${live} defaultModel=${defaultModel} onSave=${actions.saveRoom}
         onDelete=${(id) => { actions.removeRoom(id); setRoomSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setRoomSheet(null)} />`}
-      ${settings && html`<${SettingsSheet} atKey=${settings === 'key'} hasKey=${hasKey} account=${account} theme=${theme} defaultModel=${defaultModel} actions=${actions} onClose=${() => setSettings(false)} />`}
+      ${settings && html`<${SettingsSheet} atKey=${settings === 'key'} hasKey=${hasKey} account=${account} theme=${theme} accent=${accent} defaultModel=${defaultModel} actions=${actions} onClose=${() => setSettings(false)} />`}
       ${palette.open && html`<${CommandBar} closing=${palette.closing} agents=${live} threads=${threads} rooms=${rooms} theme=${theme} actions=${actions} onClose=${palette.hide} />`}
     </div>`;
 }

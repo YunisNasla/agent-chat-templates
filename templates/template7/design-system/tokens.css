@@ -182,8 +182,8 @@
   --color-fill-accent-ink: #ffffff;
   --color-focus: #136dd2;
 
-  --color-bubble-user-sheen: #ecece8;
-  --color-bubble-user-ink: #141414;
+  --color-bubble-user-sheen: linear-gradient(#4a4a4a, #484848); /* a touch lighter than Grok's #464646 → #444444, picked by eye */
+  --color-bubble-user-ink: #f5f5f5;
   --color-bubble-agent: #242424;
 
   --color-sidebar-tint: #0e0e0e;
