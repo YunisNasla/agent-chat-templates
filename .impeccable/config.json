@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-31T10:05:58.960Z",
+        "reason": "user confirmed: picked Geist for template7 on 2026-12-19 from a 6-font trial (project memory template7-font-geist)"
+      }
+    ]
+  }
+}
