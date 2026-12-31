@@ -148,17 +148,75 @@ export const rooms = [
   { id: 'suppliers', name: 'Supplier follow-ups', theme: 'Keep supplier contracts, renewals and lead times on track.', members: ['contracts'], model: '', hops: 10, unread: 0 },
 ];
 
+// The tool calls behind each agent's sample answers; Run now, a chat reply and Audit play them again (main.js).
+// Each: name, the tool's own; source, an M365 or SOURCES id, or 'folder'; doing and done, its words while it runs and after;
+// result, a few words on what came back; input and output, exactly as sent and returned (text or JSON); ms, how long it took.
+// state: running | done | failed (output is then the error) | stopped. Words for a call that comes without any: ToolCalls.js.
+const call = (id, source, name, doing, done, result, ms, input, output) => ({ id, source, name, state: 'done', doing, done, result, ms, input, output });
+export const calls = {
+  brief: [
+    call('c1', 'outlook', 'outlook_list_messages', 'Checking unread email', 'Checked unread email', '38 new', 1900,
+      { folder: 'Inbox', unread: true, since: 'yesterday 5:00 PM' },
+      { total: 38, messages: [{ id: 'm-201', from: 'Ops Scheduling', subject: 'Thermal vac slot moved to 1:00 PM' }, { id: 'm-198', from: 'Finance', subject: 'PO 44817 needs your approval' }, { id: 'm-187', from: 'Design Review', subject: 'Notes and open actions' }], next: 'page-2' }),
+    call('c2', 'outlook', 'outlook_get_message', 'Reading "Thermal vac slot moved"', 'Read "Thermal vac slot moved"', 'From Ops Scheduling', 1200,
+      { id: 'm-201' }, 'From: Ops Scheduling\nSubject: Thermal vac slot moved to 1:00 PM\n\nHi,\n\nThe chamber is free from 1:00 PM today instead of 10:00 AM. Please confirm before noon so we can tell the test team.\n\nThanks'),
+    call('c3', 'outlook', 'outlook_list_events', 'Checking your calendar', 'Checked your calendar', '5 meetings', 1400,
+      { day: 'today' }, { events: [{ start: '09:00', title: 'Standup' }, { start: '10:00', title: 'Thermal vac test' }, { start: '11:30', title: 'Supplier call' }, { start: '14:00', title: 'Design review' }, { start: '16:00', title: 'Weekly status' }] }),
+  ],
+  jira: [
+    call('c1', 'jira', 'jira_search_issues', 'Searching for stale tickets', 'Searched for stale tickets', '14 tickets', 2100,
+      { jql: 'project in (SAT-BUS, GND-OPS) AND statusCategory != Done AND updated <= -30d', fields: ['summary', 'status', 'assignee', 'comment'], maxResults: 50 },
+      { total: 14, issues: [{ key: 'SAT-BUS-190', status: 'In Progress', lastComment: 'Done, see drawing rev C.' }, { key: 'SAT-BUS-205', status: 'To Do', lastComment: 'Same as SAT-BUS-188.' }, { key: 'SAT-BUS-212', status: 'In Progress', assignee: null }, { key: 'GND-OPS-88', status: 'Blocked', blockedBy: 'GND-OPS-71 (Done)' }] }),
+    call('c2', 'jira', 'jira_get_comments', 'Reading ticket comments', 'Read ticket comments', '31 comments', 1700,
+      { keys: ['SAT-BUS-190', 'SAT-BUS-194', 'SAT-BUS-201', 'SAT-BUS-205', 'SAT-BUS-207', 'SAT-BUS-209'] },
+      { count: 31, markedDone: ['SAT-BUS-190', 'SAT-BUS-194', 'SAT-BUS-201'], duplicates: { 'SAT-BUS-188': ['SAT-BUS-205', 'SAT-BUS-207', 'SAT-BUS-209'] } }),
+    call('c3', 'jira', 'jira_transition_issues', 'Closing 6 tickets', 'Closed 6 tickets', '6 of 6', 2400,
+      { keys: ['SAT-BUS-190', 'SAT-BUS-194', 'SAT-BUS-201', 'SAT-BUS-205', 'SAT-BUS-207', 'SAT-BUS-209'], to: 'Done' }, { updated: 6, errors: [] }),
+  ],
+  contracts: [
+    call('c1', 'folder', 'list_files', 'Looking in Contracts', 'Looked in Contracts', '1 new file', 400,
+      { path: 'C:\\Users\\riley\\Documents\\Contracts', since: 'last run' }, { files: [{ name: 'Vendor 7 MSA.pdf', size: 482113 }] }),
+    call('c2', 'folder', 'read_file', 'Opening Vendor 7 MSA.pdf', 'Read Vendor 7 MSA.pdf', '24 pages', 2600,
+      { path: 'C:\\Users\\riley\\Documents\\Contracts\\Vendor 7 MSA.pdf' }, 'MASTER SERVICES AGREEMENT\n\n1. Term. This Agreement runs for 24 months from the Effective Date.\n2. Indemnity. Each party indemnifies the other against third-party claims.\n3. Liability. Liability is capped at the fees paid in the previous 12 months.'),
+  ],
+  eac: [
+    call('c1', 'cam', 'cam_query_eac', 'Querying CAM Data', 'Queried CAM Data', '22 accounts', 3100,
+      { accounts: 'mine', metrics: ['EAC', 'CV%', 'SV%'], period: 'current' },
+      'account,name,cv_pct,sv_pct\n1.3.2,Avionics,-14,-6\n1.4.1,Structures,-3,-11\n2.1.0,Ground SW,-12,-4\n… 19 more rows'),
+  ],
+  po: [
+    call('c1', 'procurement', 'procurement_open_pos', 'Checking open POs', 'Checked open POs', '17 open, 2 late', 2300,
+      { programs: 'mine', status: 'open' }, { open: 17, late: [{ po: '45120', item: 'Star tracker brackets', vendor: 'Vendor 12', promised: 'Dec 12' }, { po: '45177', item: 'Thermal straps', vendor: 'Vendor 4', promised: 'Dec 15' }] }),
+    call('c2', 'outlook', 'outlook_find_contact', 'Finding the supplier contact', 'Found the supplier contact', 'Vendor 12 Order Desk', 900,
+      { query: 'Vendor 12 order desk' }, { name: 'Vendor 12 Order Desk', email: 'orders@vendor12.example.com' }),
+  ],
+  ncr: [
+    call('c1', 'manufacturing', 'manufacturo_list_ncrs', 'Listing new NCRs', 'Listed new NCRs', '12 new', 1800,
+      { status: 'new', since: 'last run' }, { total: 12, ncrs: ['NCR-2291', 'NCR-2292', 'NCR-2293', 'NCR-2295'] }),
+    call('c2', 'manufacturing', 'manufacturo_get_mo', 'Checking 12 new NCRs', 'Checked 12 new NCRs', 'None block an MO', 2700,
+      { ncrs: 12, include: ['mo', 'owner'] }, { blocking: [] }),
+  ],
+  manager: [
+    call('c1', 'agents', 'agents_list', 'Reading agent settings', 'Read agent settings', '10 agents', 1100, { include: ['schedule', 'sources', 'limits'] }, { total: 10, paused: ['Teams Digest'], missingSources: { 'Telemetry Watch': ['duckdb'] } }),
+    call('c2', 'agents', 'agents_run_history', 'Checking recent runs', 'Checked recent runs', '43 runs', 1500, { days: 14 }, { runs: 43, failed: [{ agent: 'Contract Reader', error: 'Vendor 7 MSA.pdf is open in another program' }], noRuns: ['Timesheet Helper'] }),
+  ],
+};
+// The first n calls, the last of them as it stands: still running, or failed.
+const upTo = (list, n, last) => list.slice(0, n).map((c, i) => (i === n - 1 ? { ...c, ...last } : c));
+const RUNNING = { state: 'running', output: null };
+
 // Thread keys: agent id or `room:<id>`. `from` is 'me' or an agent id.
 // Rows: { event }, { new } (unread divider), a message, or a time-only { at } (a new chat). Each has an `id`. `at` is ms;
 // the chat draws a time header wherever an hour has passed since the row before (Conversation.js).
 // event: started | stopped (with names, in a room, and next, the run still to come) | paused | resumed. Its words are eventText in Conversation.js.
 // Message text: blank line = new paragraph, lines starting "- " = bullets, @Name = mention. Plain text only.
-// A message can carry one extra: card (result rows), checks (done items), approval, connect, or error: true.
+// A message can carry the tool calls behind it: calls, took (ms, start to answer) and, while the agent still works, live. It gets its text when the work ends.
+// A message can also carry one extra: card (result rows), checks (done items), approval, connect, or error: true.
 // The manager's approvals carry change: { agent: its id, or null for a new one, to: only the changed fields, named as in AgentSheet.js }.
 // Their title and rows come from it (AgentChange.js), so the card can't differ from what Approve does.
 export const threads = {
   brief: [
-    { id: 'brief-1', from: 'brief', at: ago(0, 7, 34), text: 'Your inbox and calendar for Wednesday, December 10. Two items need a reply before noon.',
+    { id: 'brief-1', from: 'brief', at: ago(0, 7, 34), text: 'Your inbox and calendar for Wednesday, December 10. Two items need a reply before noon.', calls: calls.brief, took: 14200,
       card: { title: 'Needs a reply today', rows: [
         ['Thermal vacuum test', 'Ops moved the slot to 1:00 PM. Confirm with the test team.'],
         ['PO 44817 approval', 'Finance is waiting on your sign-off.'],
@@ -173,9 +231,10 @@ export const threads = {
           body: 'Hi all,\n\nConfirming the thermal vacuum test at 1:00 PM today. Please let the test team know.\n\nThanks',
         } } },
     { id: 'brief-4', event: 'started', at: ago(0, 9, 15) },
+    { id: 'brief-5', from: 'brief', at: ago(0, 9, 15), live: true, calls: upTo(calls.brief, 1, { ...RUNNING, doing: 'Reading 38 new emails' }) },
   ],
   jira: [
-    { id: 'jira-1', from: 'jira', at: ago(1, 16, 2), text: 'Closed 6 stale tickets in SAT-BUS.',
+    { id: 'jira-1', from: 'jira', at: ago(1, 16, 2), text: 'Closed 6 stale tickets in SAT-BUS.', calls: calls.jira, took: 18400,
       checks: [['SAT-BUS-190, 194, 201', 'marked Done in comments'], ['SAT-BUS-205, 207, 209', 'duplicates of SAT-BUS-188']] },
     { id: 'jira-2', from: 'jira', at: ago(1, 16, 2), text: 'Two need your call.',
       card: { title: 'Needs a decision', rows: [
@@ -200,13 +259,14 @@ export const threads = {
     { id: 'teams-2', event: 'paused', at: ago(4, 14, 10) },
   ],
   contracts: [
-    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), error: true, text: 'Couldn\'t open Vendor 7 MSA.pdf. Another program has the file open. Close it and press Run again.' },
+    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), error: true, text: 'Couldn\'t open Vendor 7 MSA.pdf. Another program has the file open. Close it and press Run again.', took: 6300,
+      calls: upTo(calls.contracts, 2, { state: 'failed', ms: 5100, output: 'PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: \'C:\\Users\\riley\\Documents\\Contracts\\Vendor 7 MSA.pdf\'' }) },
   ],
   timesheet: [
     { id: 'timesheet-1', from: 'timesheet', at: ago(13, 15, 1), text: 'Your timesheet draft is ready: 40 hours across 3 charge codes. It is not submitted.' },
   ],
   eac: [
-    { id: 'eac-1', from: 'eac', at: ago(4, 8, 5), text: 'Three control accounts are more than 10% off their EAC this week.',
+    { id: 'eac-1', from: 'eac', at: ago(4, 8, 5), text: 'Three control accounts are more than 10% off their EAC this week.', calls: calls.eac, took: 7800,
       card: { title: 'Over 10% variance', rows: [
         ['CA 1.3.2 Avionics', 'CV −14%: harness rework after the October test.'],
         ['CA 1.4.1 Structures', 'SV −11%: panel delivery slipped two weeks.'],
@@ -214,7 +274,7 @@ export const threads = {
       ] } },
   ],
   po: [
-    { id: 'po-1', from: 'po', at: ago(0, 10, 3), text: 'Two POs for your programs are past their promised date.',
+    { id: 'po-1', from: 'po', at: ago(0, 10, 3), text: 'Two POs for your programs are past their promised date.', calls: calls.po, took: 9600,
       card: { title: 'Late POs', rows: [
         ['PO 45120', 'Star tracker brackets, Vendor 12: promised Dec 12.'],
         ['PO 45177', 'Thermal straps, Vendor 4: promised Dec 15.'],
@@ -231,6 +291,7 @@ export const threads = {
     { id: 'ncr-1', from: 'ncr', at: ago(0, 8, 6), text: 'One new NCR blocks a build.',
       card: { title: 'Blocking NCRs', rows: [['NCR-2291', 'Reaction wheel mount, out of flatness. Blocks MO 7714. Owner: Dana (MRB).']] } },
     { id: 'ncr-2', event: 'started', at: ago(0, 12, 0) },
+    { id: 'ncr-3', from: 'ncr', at: ago(0, 12, 0), live: true, calls: upTo(calls.ncr, 2, RUNNING) },
   ],
   standup: [
     { id: 'standup-1', from: 'standup', at: ago(0, 9, 32), text: 'Notes from today\'s standup are saved to Team Notes in SharePoint.\n- Thermal vac slot moved to 1:00 PM. Owner: Priya.\n- Range safety brief draft due Thursday. Owner: you.\n- Harness rework parts arrive Monday. Owner: Sam.' },
@@ -256,7 +317,9 @@ export const threads = {
   'room:launch': [
     { id: 'launch-1', from: 'me', at: ago(1, 15, 12), text: 'Can the morning brief include the range safety update from now on? It lands in #launch-ops around 7 AM.' },
     { id: 'launch-2', new: true },
-    { id: 'launch-3', from: 'brief', at: ago(0, 7, 35), text: 'Range safety: no changes since Monday. The next review is Thursday at 10:00 AM. I\'ll include it every weekday from now on.' },
+    { id: 'launch-3', from: 'brief', at: ago(0, 7, 35), text: 'Range safety: no changes since Monday. The next review is Thursday at 10:00 AM. I\'ll include it every weekday from now on.', took: 3200, calls: [
+      call('c1', 'outlook', 'outlook_search_messages', 'Searching for range safety updates', 'Searched for range safety updates', '1 email', 1600,
+        { query: 'range safety', since: 'Monday' }, { total: 1, messages: [{ id: 'm-176', from: 'Launch Ops', subject: 'Range safety: no changes', snippet: 'Next review Thursday 10:00 AM.' }] })] },
   ],
   'room:suppliers': [
     { id: 'suppliers-1', from: 'contracts', at: ago(13, 11, 4), text: 'Vendor 7 sent the renewed MSA. It is in the Contracts folder.' },

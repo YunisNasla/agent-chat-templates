@@ -2,6 +2,7 @@ import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, clock, when, stamp, EASE, still } from '../ui.js';
 import { agentChange } from './AgentChange.js';
+import { ToolCalls } from './ToolCalls.js';
 
 const MANAGER = { id: 'manager', name: 'Manager' };
 
@@ -21,6 +22,8 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
   // still on its way down nor a growing message box counts as having scrolled up.
   const seen = useRef(0), top = useRef(0), count = useRef(0), dots = useRef(false);
   // Read during render: the DOM has not been patched yet. 80px is about a message, and less than one wheel notch (100).
+  // Tool calls and the answer arrive on a message already here, so they count too.
+  const grown = messages.reduce((n, m) => n + (m.calls?.length ?? 0) + (m.text ? 1 : 0), 0);
   const now = scroller.current;
   const near = !now || now.scrollHeight - Math.max(seen.current, now.scrollTop + now.clientHeight) < 80;
   useLayoutEffect(() => {
@@ -32,7 +35,7 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
     if (!near && !mine && !started) return;
     el.scrollTo({ top: el.scrollHeight, behavior: ready ? 'smooth' : 'instant' });
     seen.current = el.scrollHeight;
-  }, [messages.length, typing === key]);
+  }, [messages.length, grown, typing === key]);
   const onScroll = (e) => {
     const el = e.currentTarget, edge = el.scrollTop + el.clientHeight;
     seen.current = el.scrollTop < top.current ? edge : Math.max(seen.current, edge);
@@ -41,7 +44,7 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
 
   // Stop replaces Send while anything here is working: this agent's run or reply, or any running agent in the room.
   const runningIds = !room ? [] : agents.filter((a) => !a.deleted && a.status === 'running' && room.members.includes(a.id)).map((a) => a.id);
-  const busy = agent ? agent.status === 'running' || typing === key : manager ? typing === key : runningIds.length > 0;
+  const busy = agent ? agent.status === 'running' || typing === key : manager ? typing === key || messages.some((m) => m.live) : runningIds.length > 0;
   const stop = () => (agent ? actions.stop(agent.id) : manager ? actions.stop(key) : actions.stopAll(key, runningIds));
   const sender = (id) => (id === 'manager' ? MANAGER : senderOf(id, agents));
   // A time header goes before any row that comes more than an hour after the last timed row.
@@ -126,10 +129,11 @@ function Message({ m, first, sender, solo, thread, agent, agents, defaultModel, 
       ${!solo && (first ? (isAgent ? html`<${Avatar} agent=${sender} size=${30} />` : html`<${PersonAvatar} person=${sender} size=${30} />`) : html`<span></span>`)}
       <div class="msg-body">
         ${!solo && first ? html`<p class="msg-who">${sender.name}<time>${clock(m.at)}</time></p>` : html`<span class="sr-only">${sender.name}, ${clock(m.at)}</span>`}
+        ${m.calls && html`<${ToolCalls} m=${m} />`}
         ${m.error
           ? html`<div class="notice" role="alert"><${Icon} name="circle-alert" /><p>${m.text}</p>
               ${agent && agent.status !== 'running' && html`<button class="btn secondary small" onClick=${() => actions.runNow(agent.id)}>Run again</button>`}</div>`
-          : html`<div class="bubble"><${Text} text=${m.text} /></div>`}
+          : m.text && html`<div class="bubble"><${Text} text=${m.text} /></div>`}
         ${m.checks && html`
           <ul class="checks" aria-label="Done">
             ${m.checks.map(([label, rest]) => html`<li><${Icon} name="check" size=${14} /><span><strong>${label}</strong> ${rest}</span></li>`)}

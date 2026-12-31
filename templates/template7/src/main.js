@@ -96,12 +96,46 @@ function App() {
   const later = (id, ms, fn) => (timers.current[id] ||= []).push(setTimeout(fn, ms));
   const cancel = (id) => { (timers.current[id] || []).forEach(clearTimeout); delete timers.current[id]; };
   const patchAgent = (id, patch) => setAgents((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
-  const post = (key, msg) => setThreads((t) => ({ ...t, [key]: [...(t[key] || []), { id: `msg-${++posted}`, at: Date.now(), ...msg }] }));
-  const patchMsg = (key, id, field, change) =>
-    setThreads((t) => ({ ...t, [key]: t[key].map((m) => (m.id === id ? { ...m, [field]: { ...m[field], ...change } } : m)) }));
+  const post = (key, msg) => {
+    const id = `msg-${++posted}`;
+    setThreads((t) => ({ ...t, [key]: [...(t[key] || []), { id, at: Date.now(), ...msg }] }));
+    return id;
+  };
+  const setMsg = (key, id, fn) => setThreads((t) => ({ ...t, [key]: t[key].map((m) => (m.id === id ? { ...m, ...fn(m) } : m)) }));
+  const patchMsg = (key, id, field, change) => setMsg(key, id, (m) => ({ [field]: { ...m[field], ...change } }));
+  const quiet = (key) => setTyping((t) => (t === key ? null : t)); // only this chat's dots: another may have started its own
   const reply = (key, text, ms = 1200) => {
     setTyping(key);
-    later(key, ms, () => { setTyping(null); post(key, { from: key, text }); });
+    later(key, ms, () => { quiet(key); post(key, { from: key, text }); });
+  };
+  // Works on one message: each tool call shows as it starts and fills in as it ends, then the answer lands under them.
+  // shortcut: sample calls on timers; drive it from the agent service's events once connected.
+  const work = (key, calls, answer, onDone) => {
+    const start = Date.now();
+    let id, t = 600;
+    calls.forEach((call, i) => {
+      later(key, t, () => {
+        const running = { ...call, state: 'running', output: null };
+        quiet(key);
+        if (i) setMsg(key, id, (m) => ({ calls: [...m.calls, running] }));
+        else id = post(key, { from: key, live: true, calls: [running] });
+        patchAgent(key, { doing: call.doing });
+      });
+      t += call.ms;
+      later(key, t, () => setMsg(key, id, (m) => ({ calls: m.calls.map((c) => (c.id === call.id ? call : c)) })));
+      t += 500;
+    });
+    later(key, t, () => { setMsg(key, id, () => ({ ...answer, live: false, took: Date.now() - start, at: Date.now() })); onDone?.(); });
+  };
+  // Stop: whatever was still live in this chat ends where it is.
+  const endLive = (key) => setThreads((t) => ({ ...t, [key]: (t[key] || []).map((m) => (m.live
+    ? { ...m, live: false, stopped: true, calls: m.calls.map((c) => (c.state === 'running' ? { ...c, state: 'stopped' } : c)) } : m)) }));
+  // An agent works through its sample calls, for a run or a chat reply. ended: what else changes on it when it's done.
+  const begin = (a, ended) => {
+    const wasFailed = a.status === 'failed';
+    patchAgent(a.id, { status: 'running', doing: 'Starting', wasPaused: a.status === 'paused' });
+    work(a.id, demo.calls[a.id], { text: 'I checked again. Nothing new since my last result.' }, () => setAgents((list) => list.map((x) => (x.id === a.id && x.status === 'running'
+      ? { ...x, status: x.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, ...ended(wasFailed) } : x))));
   };
   // Saves an agent card's values, or an approved proposal's. No id: a new agent, and its id comes back.
   const store = (values) => {
@@ -130,7 +164,10 @@ function App() {
       // shortcut: canned demo replies; ask the manager service once it exists.
       if (key === 'manager' && text.startsWith('/audit')) {
         setTyping(key);
-        later(key, 1600, () => { setTyping(null); post(key, { from: key, ...demo.audit }); });
+        work(key, demo.calls.manager, demo.audit);
+      } else if (demo.calls[key] && agent) {
+        setTyping(key);
+        begin(agent, (wasFailed) => (wasFailed ? { status: 'failed' } : {})); // a chat reply doesn't redo the failed run
       } else if (agent || key === 'manager') reply(key, 'Got it. I\'ll work on that now and post the result here when it\'s done.');
     },
     approve(key, id, choice) {
@@ -173,9 +210,10 @@ function App() {
     },
     runNow(id) {
       // A manual run on a paused agent leaves the schedule paused when it ends or is stopped.
-      const wasPaused = agents.find((a) => a.id === id).status === 'paused';
-      patchAgent(id, { status: 'running', doing: 'Starting', wasPaused });
+      const a = agents.find((x) => x.id === id), wasPaused = a.status === 'paused';
       post(id, { event: 'started' });
+      if (demo.calls[id]) return begin(a, () => ({ last: Date.now() }));
+      patchAgent(id, { status: 'running', doing: 'Starting', wasPaused });
       later(id, 1500, () => patchAgent(id, { doing: 'Reading sources' }));
       later(id, 4500, () => {
         setAgents((list) => list.map((a) => (a.id === id && a.status === 'running'
@@ -185,6 +223,7 @@ function App() {
     },
     stop(id) {
       cancel(id);
+      endLive(id);
       if (typing === id) setTyping(null);
       const a = agents.find((x) => x.id === id);
       if (!a) return post(id, { event: 'stopped' }); // the manager's chat: only its reply to stop
@@ -194,6 +233,7 @@ function App() {
     },
     stopAll(key, ids) {
       ids.forEach(actions.stop);
+      endLive(key);
       const names = ids.map((id) => agents.find((a) => a.id === id).name);
       post(key, { event: 'stopped', names: new Intl.ListFormat('en').format(names) });
     },

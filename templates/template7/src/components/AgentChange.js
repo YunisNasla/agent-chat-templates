@@ -6,7 +6,7 @@ import { fieldsOf } from './AgentSheet.js';
 
 // The words for a stored value. One the app doesn't know shows as it is, so the card never hides what Approve would set.
 const words = (options, value) => options.find(([v]) => v === value)?.[1] ?? value;
-const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+export const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 function sourcesText({ m365, sources }) {
   const at = (id) => M365.findIndex((m) => m.id === id); // the card's order, however the proposal lists them

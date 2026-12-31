@@ -188,8 +188,8 @@ html[data-ready] .details .routine-sub {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
-/* The approval label and result crossfade, both directions. */
-.thread[data-ready="true"] :is(.card-done, .approval .card-label) {
+/* The approval label and result, and the tool calls line, crossfade, both directions. */
+.thread[data-ready="true"] :is(.card-done, .approval .card-label, .tools-now) {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
@@ -412,6 +412,45 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .msg-body .checks li { display: flex; gap: 8px; align-items: baseline; }
 .msg-body .checks svg { color: var(--color-text-success); flex: none; position: relative; top: 2px; }
 .msg-body .checks strong { font-weight: var(--weight-semibold); }
+/* Tool calls (ToolCalls.js): one quiet line over the answer, opening to the steps, each opening to its raw input and output.
+   The line's text starts on the bubble's letters, 13px in. Its button is short, so its hover fill clears the name above and the bubble below. */
+.tools { width: min(560px, 100%); }
+.msg.solo[data-first="true"] .tools { margin-top: -3px; } /* no name above: the text sits a little nearer the row before */
+.messages > .msg[data-first="false"]:has(.tools) { margin-top: 8px; }
+.tools .btn.ghost { position: relative; height: 24px; }
+.tools .btn.ghost::before { content: ""; position: absolute; inset: -4px 0; } /* still 32px to click */
+.tools > .btn.ghost { max-width: 100%; padding-left: 13px; }
+.tools > .btn .spinner { margin-right: 2px; }
+.tools > .btn .tools-now { overflow: hidden; text-overflow: ellipsis; }
+.tools .btn > svg { flex: none; }
+.tools .group { margin: 8px 1px 1px; } /* 1px: room for its hairline inside the clipping fold */
+.tool-row {
+  width: 100%; min-height: 40px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.tool-row:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .tool-row:hover { background: var(--color-bg-hover); } }
+.tool-row > svg { flex: none; color: var(--color-text-secondary); }
+.tool-row > svg:last-child { transition: rotate var(--duration-medium) var(--ease-out); }
+.tool-row[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
+.tool-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tool-result { max-width: 45%; text-align: right; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.tool-result:not([data-tone]) { color: var(--color-text-secondary); }
+.tool-raw { padding: 0 12px 12px; }
+.tool-id { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tool-part { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-top: 4px; }
+.tool-part h4 { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.tool-part .btn.ghost { margin-right: -8px; padding: 0 8px; }
+.tool-none { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.tool-raw .manifest { white-space: pre-wrap; overflow-wrap: anywhere; }
+.manifest + .tool-none { margin-top: 6px; }
+.tools, .tool-step { scroll-margin: 78px 0 36px; } /* clear of the sticky header and the message box's fade */
+.thread[data-ready="true"] .tool-step { transition: opacity var(--duration-medium) var(--ease-out); @starting-style { opacity: 0; } }
+/* The answer landing under its calls arrives like a new message. --state: an approval card's own fade, which this would replace. */
+.thread[data-ready="true"] .tools ~ * {
+  transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out), --state var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(8px); }
+}
 .result-card {
   align-self: stretch; padding: 16px; border-radius: var(--radius-xl);
   background: var(--color-surface); box-shadow: var(--shadow-raised);
@@ -1274,9 +1313,9 @@ html[data-rail] {
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
   .draft { transition-property: opacity; }
-  .btn.ghost svg { transition: none; }
+  :is(.btn.ghost, .tool-row) svg { transition: none !important; }
   .btn:active:not(:disabled), .send:active:not(:disabled), .icon-btn:active, .composer-tool:active:not(:disabled) { transform: none; }
-  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking) { @starting-style { opacity: 0; transform: none; } }
+  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ *) { @starting-style { opacity: 0; transform: none; } }
   html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
   .sheet { @starting-style { opacity: 0; transform: none; } }
   .sheet[data-closing] { transform: none; }
