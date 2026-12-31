@@ -875,9 +875,6 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .update h2 { outline: none; }
 .sheet.update:not([data-closing]), .sheet.update:not([data-closing])::backdrop { transition-delay: 400ms; }
 .update .sheet-body { padding-bottom: 20px; }
-.update .notice { background: color-mix(in srgb, var(--color-notice) 20%, transparent); }
-[data-theme="dark"] .update .notice { background: color-mix(in srgb, var(--color-notice) 12%, transparent); } /* 20% turns olive there */
-.update .notice > svg { color: var(--color-waiting); }
 .update-text { margin-top: 4px; color: var(--color-text-secondary); }
 .sheet form { display: flex; flex-direction: column; max-height: inherit; }
 .sheet-head { display: flex; align-items: center; gap: 12px; padding: 20px 24px 16px; }
@@ -1396,7 +1393,7 @@ html[data-rail] {
 @media (forced-colors: active) {
   /* Edges */
   :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
-    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .app[data-overlay] .details) { border: 1px solid; }
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .callout, .app[data-overlay] .details) { border: 1px solid; }
   .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
   /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
   :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),

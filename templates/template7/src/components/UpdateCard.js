@@ -12,7 +12,7 @@ export function UpdateCard({ version, features, onClose }) {
         <button type="button" class="icon-btn" aria-label="Close" onClick=${leave}><${Icon} name="x" size=${18} /></button>
       </header>
       <div class="sheet-body">
-        <div id="update-desc" class="notice"><${Icon} name="circle-alert" />
+        <div id="update-desc" class="callout"><${Icon} name="info" />
           <p>A new version of Space Agents is available! <span class="key-hint">Please update to the latest version</span></p>
         </div>
         <div>
