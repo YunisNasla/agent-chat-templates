@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, clock, when, stamp, EASE, still } from '../ui.js';
+import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, handle, mentionAt, usePresence, clock, when, stamp, EASE, still } from '../ui.js';
 import { agentChange } from './AgentChange.js';
 import { ToolCalls } from './ToolCalls.js';
 
@@ -47,6 +47,8 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
   const busy = agent ? agent.status === 'running' || typing === key : manager ? typing === key || messages.some((m) => m.live) : runningIds.length > 0;
   const stop = () => (agent ? actions.stop(agent.id) : manager ? actions.stop(key) : actions.stopAll(key, runningIds));
   const sender = (id) => (id === 'manager' ? MANAGER : senderOf(id, agents));
+  // Who an @ can name here. A name with no letters or digits to build a handle from has only a bare "@".
+  const members = room ? room.members.map(sender).filter((a) => a.icon && handle(a.name) !== '@') : [];
   // A time header goes before any row that comes more than an hour after the last timed row.
   let last = null;
   const rows = messages.map((m, i) => {
@@ -89,12 +91,12 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
             </li>`}
         </ol>
       </div>
-      <${Composer} key=${key} thread=${key} drafts=${drafts} name=${name} placeholder=${manager ? 'Ask to set up, edit or audit agents' : null} tint=${agent?.tint} isRoom=${!!room} audit=${!!manager} ready=${ready} busy=${busy} onStop=${stop} onSend=${(text) => actions.send(key, text)} />
+      <${Composer} key=${key} thread=${key} drafts=${drafts} name=${name} placeholder=${manager ? 'Ask to set up, edit or audit agents' : null} tint=${agent?.tint} isRoom=${!!room} members=${members} audit=${!!manager} ready=${ready} busy=${busy} onStop=${stop} onSend=${(text) => actions.send(key, text)} />
     </div>`;
 }
 
 // Plain text only: paragraphs, "- " bullets and @mentions. Never render agent output as HTML.
-const withMentions = (line) => line.split(/(@\w+)/).map((part) => (part[0] === '@' ? html`<span class="mention">${part}</span>` : part));
+const withMentions = (line) => line.split(/(@\w+(?:-\w+)*)/).map((part) => (part[0] === '@' ? html`<span class="mention">${part}</span>` : part));
 
 function Text({ text }) {
   return text.split('\n\n').map((para) => {
@@ -197,7 +199,7 @@ function Approval({ a, id, onAnswer, onEdit, onToggle }) {
     </section>`;
 }
 
-function Composer({ thread, drafts, name, placeholder, tint, isRoom, audit, ready, busy, onStop, onSend }) {
+function Composer({ thread, drafts, name, placeholder, tint, isRoom, members, audit, ready, busy, onStop, onSend }) {
   const [text, setText] = useState(drafts[thread] ?? '');
   const write = (t) => { drafts[thread] = t; setText(t); }; // kept in App, so it survives a visit to another chat
   const file = useRef(null);
@@ -234,6 +236,49 @@ function Composer({ thread, drafts, name, placeholder, tint, isRoom, audit, read
     }
     s.ta = h; s.box = to; s.r = r;
   }, [text]);
+
+  // Typing @ in a room lists its agents over the box, narrowed by what follows the @. The text box keeps focus throughout.
+  const [at, setAt] = useState(null); // the mention being typed (mentionAt)
+  const [sel, setSel] = useState(-1); // none until you point or press an arrow, so Enter still sends
+  const skip = useRef(null); // where the mention Escape closed starts, so typing on doesn't reopen it
+  const list = useRef(null);
+  const rows = useRef([]); // the last ones shown, held while the list fades out
+  const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
+  const found = at ? members.filter((a) => handle(a.name).includes(at.query.slice(1))) : [];
+  const listed = found.length > 0;
+  if (listed) rows.current = found;
+  const on = Math.min(sel, rows.current.length - 1);
+  const typed = (e) => {
+    const ta = e.currentTarget, m = mentionAt(ta.value, ta.selectionStart);
+    write(ta.value);
+    if (m?.start !== skip.current) skip.current = null;
+    setAt(skip.current === null ? m : null);
+    if (m) setSel(-1); // not on the way out: the picked row stays lit while the list fades
+  };
+  const pick = (a) => {
+    const ta = input.current;
+    ta.setSelectionRange(at.start, at.end + (text[at.end] === ' ' ? 1 : 0)); // the space after it is part of what goes in
+    document.execCommand('insertText', false, handle(a.name) + ' '); // old, but the only way that keeps Ctrl+Z. It fires onInput, which closes the list
+  };
+  const listKeys = (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) setSel(((on < 0 && step < 0 ? 0 : on) + step + found.length) % found.length); // from none: ↓ first, ↑ last
+    else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && on >= 0) pick(found[on]);
+    else if (e.key === 'Escape') { skip.current = at.start; setAt(null); }
+    else { if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab', 'Enter'].includes(e.key)) setAt(null); return; }
+    e.preventDefault();
+  };
+  useLayoutEffect(() => {
+    if (!listed) return pop.hide();
+    pop.show();
+    const away = (e) => { if (!list.current?.contains(e.target)) setAt(null); };
+    const quit = () => setAt(null);
+    addEventListener('pointerdown', away, true);
+    addEventListener('blur', quit);
+    return () => { removeEventListener('pointerdown', away, true); removeEventListener('blur', quit); };
+  }, [listed]);
+  useLayoutEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [on, at]);
+
   const submit = (e) => {
     e.preventDefault();
     const t = text.trim();
@@ -252,8 +297,9 @@ function Composer({ thread, drafts, name, placeholder, tint, isRoom, audit, read
         ${audit && html`<button type="button" class="composer-tool has-tip" disabled=${busy} onClick=${() => onSend('/audit')} aria-label="Audit"><${Icon} name="shield-check" /><span class="tip" aria-hidden="true">Audit</span></button>`}
         <label class="sr-only" for="composer-input">${placeholder || `Message ${name}`}</label>
         <textarea id="composer-input" ref=${input} rows="1" placeholder=${placeholder || `Message ${name}`} value=${text}
-          onInput=${(e) => write(e.currentTarget.value)}
-          onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e); }}></textarea>
+          aria-autocomplete=${isRoom ? 'list' : null} aria-controls=${listed ? 'mention-list' : null} aria-activedescendant=${listed && on >= 0 ? 'mention-' + on : null}
+          onInput=${typed}
+          onKeyDown=${(e) => { if (listed && !e.isComposing) listKeys(e); if (!e.defaultPrevented && e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e); }}></textarea>
         <button class="send has-tip" type=${busy ? 'button' : 'submit'} data-busy=${busy} disabled=${!busy && !text.trim()}
           onClick=${busy ? (e) => { e.preventDefault(); onStop(); } : null}
           aria-label=${sendLabel}>
@@ -262,5 +308,12 @@ function Composer({ thread, drafts, name, placeholder, tint, isRoom, audit, read
           <span class="tip" aria-hidden="true">${sendLabel}</span>
         </button>
       </div>
+      ${pop.open && html`
+        <ul class="menu mention-menu" id="mention-list" ref=${list} role="listbox" aria-label="Agents in this room" data-closing=${pop.closing || null}
+          onMouseDown=${(e) => e.preventDefault()} onMouseLeave=${() => !pop.closing && setSel(-1)}>
+          ${rows.current.map((a, n) => html`
+            <li key=${a.id} id=${'mention-' + n} role="option" aria-selected=${n === on} class="palette-item"
+              onMouseMove=${() => n !== on && setSel(n)} onClick=${() => pick(a)}><${Avatar} agent=${a} size=${24} /><span>${handle(a.name)}</span></li>`)}
+        </ul>`}
     </form>`;
 }

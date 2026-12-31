@@ -109,6 +109,12 @@ export const senderOf = (id, agents) => agents.find((a) => a.id === id) ?? { nam
 // shortcut: derived from the display name (Morning Brief → @morning-brief); read the agent's stored internal name once agents carry one.
 export const handle = (name) => '@' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+// The @mention being typed at the caret, or null. Not the @ inside an email address.
+export function mentionAt(text, caret) {
+  const m = /(?<!\w)@([\w-]*)$/.exec(text.slice(0, caret));
+  return m && { start: m.index, end: caret, query: m[0].toLowerCase() };
+}
+
 // ---- Status: one state per chat, and the words each place uses for it ----
 
 // What one message is waiting on or came to: awaiting, sending, approved, denied, failed, connected, or null when it asks for nothing.

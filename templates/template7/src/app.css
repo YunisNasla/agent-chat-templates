@@ -605,6 +605,13 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
   border: 0; background: transparent; resize: none; outline: none;
   field-sizing: content; line-height: var(--leading-body-sm);
 }
+/* Typing @ in a room: its agents, over the message box. Placed in the box's own grid cell, so it keeps to the box's left edge and rises as it grows. */
+.menu.mention-menu {
+  position: absolute; grid-area: 1 / 1 / 2 / 2; bottom: calc(100% + 8px); left: max(0px, (100% - var(--chat-width)) / 2);
+  max-width: min(360px, 100%); max-height: min(272px, 40vh); overflow-y: auto; scroll-padding: 6px; /* 6 rows and half of the next */
+  padding: 6px; border-radius: 14px; transform-origin: bottom left;
+}
+.mention-menu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 textarea::placeholder, input::placeholder { color: var(--color-text-secondary); opacity: 1; }
 [data-theme="dark"] :is(textarea, input)::placeholder { color: #7a7a7a; } /* Grok dark placeholder: 122 */
 .send {
