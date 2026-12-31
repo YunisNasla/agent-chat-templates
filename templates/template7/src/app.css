@@ -851,7 +851,7 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .sheet[data-handoff]::backdrop { @starting-style { opacity: 1; } }
 /* Create an agent: the settings card's width, so the handoff swaps cards of one footprint. */
 .start-picker { width: min(820px, 100vw - 32px); overflow-y: auto; }
-:is(.start-picker, .settings) .sheet-head .icon-btn { margin-left: auto; margin-right: -8px; }
+:is(.start-picker, .settings, .update) .sheet-head .icon-btn { margin-left: auto; margin-right: -8px; }
 .start-body { display: grid; gap: 20px; padding: 0 24px 24px; }
 .start-body .section-intro { margin-top: -12px; }
 .start-body .welcome-grid { margin-top: 0; }
@@ -870,6 +870,15 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .confirm h2 { font-size: var(--text-subhead); line-height: var(--leading-subhead); letter-spacing: var(--tracking-subhead); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 .confirm p { color: var(--color-text-secondary); text-wrap: balance; }
 .confirm-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+/* Update available: opens by itself over the sign-in card, so it waits for that one to settle. Wider than it, so their sides don't line up. */
+.sheet.update { width: min(460px, 100vw - 32px); overflow-y: auto; }
+.update h2 { outline: none; }
+.sheet.update:not([data-closing]), .sheet.update:not([data-closing])::backdrop { transition-delay: 400ms; }
+.update .sheet-body { padding-bottom: 20px; }
+.update .notice { background: color-mix(in srgb, var(--color-notice) 20%, transparent); }
+[data-theme="dark"] .update .notice { background: color-mix(in srgb, var(--color-notice) 12%, transparent); } /* 20% turns olive there */
+.update .notice > svg { color: var(--color-waiting); }
+.update-text { margin-top: 4px; color: var(--color-text-secondary); }
 .sheet form { display: flex; flex-direction: column; max-height: inherit; }
 .sheet-head { display: flex; align-items: center; gap: 12px; padding: 20px 24px 16px; }
 .sheet-head h2 { font-size: var(--text-subhead); line-height: var(--leading-subhead); letter-spacing: var(--tracking-subhead); font-weight: var(--weight-semibold); }
@@ -1387,7 +1396,7 @@ html[data-rail] {
 @media (forced-colors: active) {
   /* Edges */
   :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
-    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .key-note, .app[data-overlay] .details) { border: 1px solid; }
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .app[data-overlay] .details) { border: 1px solid; }
   .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
   /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
   :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),

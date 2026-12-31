@@ -9,6 +9,7 @@ import { Activity } from './components/Activity.js';
 import { Details } from './components/Details.js';
 import { Welcome } from './components/Welcome.js';
 import { SignIn } from './components/SignIn.js';
+import { UpdateCard } from './components/UpdateCard.js';
 import { StartPicker } from './components/StartPicker.js';
 import { AgentSheet, fieldsOf, problems } from './components/AgentSheet.js';
 import { proposed, changedFields } from './components/AgentChange.js';
@@ -38,6 +39,7 @@ function App() {
   const [starting, setStarting] = useState(false); // the Create an agent picker is open
   const [roomSheet, setRoomSheet] = useState(null); // { room } to edit, { room: null } to create
   const [settings, setSettings] = useState(false); // the Settings card is open: true, or 'key' to start in the API key box
+  const [updating, setUpdating] = useState(query.has('update')); // the Update available card is open
   const [account, setAccount] = useState(demo.account);
   const [hasKey, setHasKey] = useState(demo.connection.hasKey); // whether one is stored; never the key itself
   const [defaultModel, setDefaultModel] = useState(demo.MODELS[0][0]); // for agents and rooms that don't pick their own
@@ -310,7 +312,9 @@ function App() {
     openPalette() { palette.show(); },
   };
 
-  if (query.has('signin')) return html`<${SignIn} failed=${query.get('signin') === 'failed'} />`;
+  if (query.has('signin')) return html`
+    <${SignIn} failed=${query.get('signin') === 'failed'} />
+    ${updating && html`<${UpdateCard} ...${demo.update} onClose=${() => setUpdating(false)} />`}`;
 
   const agent = view.kind === 'agent' ? agents.find((a) => a.id === view.id) : null;
   const room = view.kind === 'room' ? rooms.find((r) => r.id === view.id) : null;

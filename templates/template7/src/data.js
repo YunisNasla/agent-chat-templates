@@ -54,6 +54,10 @@ export const account = { name: 'Riley Park', initials: 'RP', email: 'riley.park@
 // shortcut: hasKey is a sample; ask the credential manager at startup once the agent service can.
 export const connection = { hasKey: false, profile: 'default', gateway: 'https://gateway.example.com/api', tools: 'https://tools.example.com', m365: '' };
 
+// The Update available card.
+// shortcut: a sample; ask for the latest version at startup once the agent service can.
+export const update = { version: '0.1.1', features: 'approval cards for agent changes, tool calls in chat and @mentions in rooms' };
+
 // Welcome page templates: name and description only; the New agent sheet fills in the rest.
 export const TEMPLATES = [
   { name: 'Document Summarizer', description: 'Answers questions about the files in a folder you choose.' },
