@@ -9,7 +9,8 @@ import { Activity } from './components/Activity.js';
 import { Details } from './components/Details.js';
 import { Welcome } from './components/Welcome.js';
 import { StartPicker } from './components/StartPicker.js';
-import { AgentSheet } from './components/AgentSheet.js';
+import { AgentSheet, fieldsOf, problems } from './components/AgentSheet.js';
+import { proposed, changedFields } from './components/AgentChange.js';
 import { RoomSheet } from './components/RoomSheet.js';
 import { SettingsSheet } from './components/SettingsSheet.js';
 import { CommandBar } from './components/CommandBar.js';
@@ -31,7 +32,7 @@ function App() {
   // closed there and closes when the window narrows; the Details button can still open it over the chat.
   const details = usePresence(wide.matches && localStorage.getItem('sa4-details') !== 'false', 240); // 240ms = .app column close in app.css
   const [overlay, setOverlay] = useState(false); // opened in a narrow window, so it floats over the chat (app.css)
-  const [sheet, setSheet] = useState(null); // { agent } to edit, { agent: null, draft?, handoff? } to create
+  const [sheet, setSheet] = useState(null); // { agent } to edit, { agent: null, draft?, handoff? } to create; with proposal, an approval card's values
   const [starting, setStarting] = useState(false); // the Create an agent picker is open
   const [roomSheet, setRoomSheet] = useState(null); // { room } to edit, { room: null } to create
   const [settings, setSettings] = useState(false); // the Settings card is open: true, or 'key' to start in the API key box
@@ -102,6 +103,19 @@ function App() {
     setTyping(key);
     later(key, ms, () => { setTyping(null); post(key, { from: key, text }); });
   };
+  // Saves an agent card's values, or an approved proposal's. No id: a new agent, and its id comes back.
+  const store = (values) => {
+    const next = nextRun(values);
+    // Read the agent as it is now, not as it was when the sheet opened: a run may have started or ended since.
+    if (values.id) setAgents((list) => list.map((a) => (a.id === values.id
+      ? { ...a, ...values, next: a.status === 'paused' || a.wasPaused ? null : next } : a)));
+    else {
+      const id = 'agent-' + Date.now();
+      setAgents((list) => [...list, { ...values, id, status: 'idle', next, last: null }]);
+      post(id, {}); // a time-only row
+      return id;
+    }
+  };
 
   const actions = {
     // Seen: one Activity row clears only itself (next.item); opening an agent any other way clears all of its items.
@@ -121,11 +135,37 @@ function App() {
     },
     approve(key, id, choice) {
       const a = threads[key].find((m) => m.id === id).approval;
-      if (choice === 'deny') { patchMsg(key, id, 'approval', { state: 'denied' }); reply(key, a.denyReply, 900); return; }
+      const live = a.change && agents.find((x) => x.id === a.change.agent);
+      const before = live && fieldsOf(live); // frozen with your answer, so an old card never rewrites itself
+      if (choice === 'deny') { patchMsg(key, id, 'approval', { state: 'denied', before, closed: true }); reply(key, a.denyReply, 900); return; }
+      if (a.change) { // saved here and now, so there is nothing to wait for
+        const { agent, to } = a.change;
+        const values = { ...proposed(live, to), id: agent };
+        const failed = agent && (!live || live.deleted) ? 'This agent was deleted'
+          : Object.values(problems(values, agents.filter((x) => !x.deleted && x.id !== agent)))[0];
+        patchMsg(key, id, 'approval', failed ? { state: 'failed', failed } : { state: 'approved', before, closed: true, created: store(values) });
+        return;
+      }
       patchMsg(key, id, 'approval', { state: 'sending' });
       // Not later(): Stop cancels the agent's timers, and that must not leave the card stuck on "Sending…".
-      setTimeout(() => patchMsg(key, id, 'approval', a.failsOnce ? { state: 'failed', failsOnce: false } : { state: 'approved' }), 1600);
+      setTimeout(() => patchMsg(key, id, 'approval', a.failsOnce ? { state: 'failed', failsOnce: false } : { state: 'approved', closed: true }), 1600);
     },
+    // Edit on an agent's approval card: the proposal until it's approved, then the agent itself.
+    editChange(key, id) {
+      const { state, created, change: { agent, to } } = threads[key].find((m) => m.id === id).approval;
+      const live = agents.find((x) => x.id === (agent ?? created));
+      if (state === 'approved') return actions.edit(live);
+      const values = proposed(live, to);
+      setSheet({ agent: live ? { ...live, ...values } : null, draft: values, proposal: { key, id } });
+    },
+    saveChange({ key, id }, values) {
+      const { edited, change: { agent, to } } = threads[key].find((m) => m.id === id).approval;
+      const live = agents.find((x) => x.id === agent), next = changedFields(live, values);
+      const same = JSON.stringify(next) === JSON.stringify(changedFields(live, to)); // saved untouched: the manager's summary still holds
+      patchMsg(key, id, 'approval', { state: null, edited: edited || !same, change: { agent, to: next } });
+      setSheet(null);
+    },
+    toggleCard(key, id) { patchMsg(key, id, 'approval', { closed: !threads[key].find((m) => m.id === id).approval.closed }); },
     connect(key, id) {
       const { from, connect: { source, name } } = threads[key].find((m) => m.id === id);
       setAgents((list) => list.map((a) => (a.id === from && !a.sources.includes(source) ? { ...a, sources: [...a.sources, source] } : a)));
@@ -188,16 +228,8 @@ function App() {
     create(draft) { setSheet({ agent: null, draft }); }, // draft: a welcome template
     newAgent() { setStarting(true); }, // + and ⌘K: pick a starting point first
     save(values) {
-      const next = nextRun(values);
-      // Read the agent as it is now, not as it was when the sheet opened: a run may have started or ended since.
-      if (values.id) setAgents((list) => list.map((a) => (a.id === values.id
-        ? { ...a, ...values, next: a.status === 'paused' || a.wasPaused ? null : next } : a)));
-      else {
-        const id = 'agent-' + Date.now();
-        setAgents((list) => [...list, { ...values, id, status: 'idle', next, last: null }]);
-        post(id, {}); // a time-only row
-        setView({ kind: 'agent', id });
-      }
+      const id = store(values);
+      if (id) setView({ kind: 'agent', id });
       setSheet(null);
     },
     createRoom() { setRoomSheet({ room: null }); },
@@ -251,7 +283,7 @@ function App() {
           : view.kind === 'activity'
           ? html`<${Activity} agents=${live} items=${items} threads=${threads} actions=${actions} />`
           : view.kind === 'manager'
-          ? html`<${Conversation} manager agents=${agents} messages=${threads.manager || []} typing=${typing} drafts=${drafts.current} actions=${actions} />`
+          ? html`<${Conversation} manager agents=${agents} messages=${threads.manager || []} typing=${typing} drafts=${drafts.current} defaultModel=${defaultModel} actions=${actions} />`
           : html`<${Conversation} agent=${agent} room=${room} agents=${agents}
               messages=${threads[agent ? agent.id : 'room:' + room.id] || []} typing=${typing} drafts=${drafts.current}
               detailsOpen=${showDetails && !details.closing} actions=${actions} />`}
@@ -259,7 +291,7 @@ function App() {
       ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
       <${Resizer} side="sidebar" />
       ${showDetails && !details.closing && !overlay && html`<${Resizer} side="details" />`}
-      ${sheet && html`<${AgentSheet} agent=${sheet.agent} draft=${sheet.draft} handoff=${sheet.handoff} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${actions.save}
+      ${sheet && html`<${AgentSheet} agent=${sheet.agent} draft=${sheet.draft} proposal=${sheet.proposal} handoff=${sheet.handoff} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${sheet.proposal ? (values) => actions.saveChange(sheet.proposal, values) : actions.save}
         onDelete=${(id) => { actions.remove(id); setSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setSheet(null)} />`}
       ${starting && html`<${StartPicker} onPick=${(draft) => setSheet({ agent: null, draft, handoff: true })} onClose=${() => setStarting(false)} />`}

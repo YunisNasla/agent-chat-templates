@@ -154,6 +154,8 @@ export const rooms = [
 // event: started | stopped (with names, in a room, and next, the run still to come) | paused | resumed. Its words are eventText in Conversation.js.
 // Message text: blank line = new paragraph, lines starting "- " = bullets, @Name = mention. Plain text only.
 // A message can carry one extra: card (result rows), checks (done items), approval, connect, or error: true.
+// The manager's approvals carry change: { agent: its id, or null for a new one, to: only the changed fields, named as in AgentSheet.js }.
+// Their title and rows come from it (AgentChange.js), so the card can't differ from what Approve does.
 export const threads = {
   brief: [
     { id: 'brief-1', from: 'brief', at: ago(0, 7, 34), text: 'Your inbox and calendar for Wednesday, December 10. Two items need a reply before noon.',
@@ -235,9 +237,21 @@ export const threads = {
   ],
   // Manage agents: the built-in manager's chat (no agent of its own, so no name or avatar over its messages).
   manager: [
-    { id: 'manager-1', from: 'me', at: ago(0, 8, 50), text: 'Make Jira Sweeper run every 2 hours on weekdays.' },
-    { id: 'manager-2', from: 'manager', at: ago(0, 8, 50), text: 'Done. Jira Sweeper\'s schedule is updated.',
-      checks: [['Every 2 hours', 'from 8:00 AM to 6:00 PM'], ['Weekdays', 'Monday to Friday'], ['Next run', 'today at 10:00 AM']] },
+    { id: 'manager-1', from: 'me', at: ago(0, 8, 50), text: 'Set up an agent that watches for supplier delays. And make Jira Sweeper run every 2 hours on weekdays, with urgent alerts only.' },
+    { id: 'manager-2', from: 'manager', at: ago(0, 8, 51), text: 'Here\'s the new agent. I\'ll create it once you approve.',
+      approval: { meta: 'Flags supplier delays, Monday to Wednesday', state: null, denyReply: 'OK, I won\'t create it.',
+        change: { agent: null, to: {
+          name: 'Supplier Watch', icon: 'satellite', tint: 'teal',
+          description: 'Watches supplier messages and contracts, and flags late deliveries.',
+          instructions: 'Follow supplier updates in Teams and the contract files.\nFlag any delivery that slips more than 3 days, with the supplier, the part and the new date.\nNever contact a supplier.',
+          m365: { teams: 'read_only', sharepoint: 'read_write' }, sources: ['contracts'],
+          folders: [{ name: 'Suppliers', path: 'C:\\Projects\\Suppliers', access: 'read' }, { name: 'Supplier Reports', path: 'C:\\Projects\\Supplier Reports', access: 'write' }],
+          auto: true, days: [1, 2, 3], every: 30, from: '07:00', until: '18:00', catchUp: true,
+          task: 'Check my data sources for supplier and delivery updates. Report anything new, flag delays, and suggest next actions.',
+        } } } },
+    { id: 'manager-3', from: 'manager', at: ago(0, 8, 51), text: 'And here\'s the change to Jira Sweeper.',
+      approval: { meta: 'Runs every 2 hours on weekdays, urgent alerts only', state: null, denyReply: 'OK, I\'ll leave Jira Sweeper as it is.',
+        change: { agent: 'jira', to: { days: [1, 2, 3, 4, 5], every: 120, from: '08:00', until: '18:00', notifyLevel: 'urgent' } } } },
   ],
   'room:launch': [
     { id: 'launch-1', from: 'me', at: ago(1, 15, 12), text: 'Can the morning brief include the range safety update from now on? It lands in #launch-ops around 7 AM.' },

@@ -1,11 +1,12 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, clock, when, stamp, EASE, still } from '../ui.js';
+import { agentChange } from './AgentChange.js';
 
 const MANAGER = { id: 'manager', name: 'Manager' };
 
 // manager: the Manage agents chat, with the built-in manager. It has no agent record, no Details and no name over its messages.
-export function Conversation({ agent, room, manager, agents, messages, typing, drafts, detailsOpen, actions }) {
+export function Conversation({ agent, room, manager, agents, messages, typing, drafts, detailsOpen, defaultModel, actions }) {
   const key = agent ? agent.id : manager ? 'manager' : 'room:' + room.id;
   const name = agent ? agent.name : manager ? 'Manage agents' : room.name;
   const scroller = useRef(null);
@@ -78,7 +79,7 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
           ${rows.map(({ m, header, first }) => html`
             ${header && html`<li key=${'day-' + m.id} class="day">${stamp(m.at)}</li>`}
             <${Message} key=${m.id} m=${m} first=${first}
-              sender=${m.from && sender(m.from)} solo=${m.from === key} thread=${key} agent=${agent} actions=${actions} />`)}
+              sender=${m.from && sender(m.from)} solo=${m.from === key} thread=${key} agent=${agent} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`)}
           ${typing === key && html`
             <li class="thinking" data-tint=${agent?.tint} aria-live="polite">
               <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${manager ? 'Thinking' : `${name} is thinking`}</span>
@@ -112,7 +113,7 @@ function eventText({ event, at, names, next }) {
   return `Schedule ${event} by you, ${time}`; // paused, resumed
 }
 
-function Message({ m, first, sender, solo, thread, agent, actions }) {
+function Message({ m, first, sender, solo, thread, agent, agents, defaultModel, actions }) {
   if (m.event) return html`<li class="event">${eventText(m)}</li>`;
   if (m.new) return html`<li class="new-divider"><span>New</span></li>`;
   if (!m.from) return null; // a time-only row: its header is all it shows
@@ -138,7 +139,8 @@ function Message({ m, first, sender, solo, thread, agent, actions }) {
             <h3>${m.card.title}</h3>
             <dl>${m.card.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
           </section>`}
-        ${m.approval && html`<${Approval} a=${m.approval} id=${'approval-' + m.id} onAnswer=${(choice) => actions.approve(thread, m.id, choice)} />`}
+        ${m.approval && html`<${Approval} a=${m.approval.change ? { ...m.approval, ...agentChange(m.approval, agents, defaultModel) } : m.approval} id=${'approval-' + m.id} onAnswer=${(choice) => actions.approve(thread, m.id, choice)}
+          onEdit=${() => actions.editChange(thread, m.id)} onToggle=${() => actions.toggleCard(thread, m.id)} />`}
         ${m.connect && html`
           <section class="result-card connect" aria-label=${m.connect.name}>
             <span class="source-icon" data-tint=${sender.tint}><${Icon} name="database" size=${24} /></span>
@@ -153,30 +155,41 @@ function Message({ m, first, sender, solo, thread, agent, actions }) {
 }
 
 // An action waiting on your OK. Edge, wash and label follow the state (app.css .approval);
-// Preview shows what the action will do, before and after you answer.
-function Approval({ a, id, onAnswer }) {
+// Preview shows what the action will do, before and after you answer. An agent change (AgentChange.js) brings its own body and fold.
+// The card closes down to its header, by its button or once answered (main.js approve). `closed` is kept on the message,
+// so it survives a visit to another chat.
+function Approval({ a, id, onAnswer, onEdit, onToggle }) {
   const [open, setOpen] = useState(false);
+  const toggle = useRef(null);
+  const answer = (choice) => { toggle.current.focus({ preventScroll: true }); onAnswer(choice); }; // the pressed button goes away
+  // An agent card can be taller than the chat: answered from its foot, its header may end up above the view.
+  const settle = (e) => a.body && a.closed && e.target === e.currentTarget && e.target.parentNode.scrollIntoView({ block: 'nearest', behavior: still() ? 'instant' : 'smooth' });
   const s = a.state || 'pending';
   const label = { pending: 'Awaiting approval', sending: 'Approved', approved: 'Approved', failed: a.failed, denied: 'Denied' }[s];
-  return html`
-    <section class="result-card approval" data-state=${s} aria-label=${a.title}>
-      <p class="card-label" key=${label}>${label}</p>
-      <h3>${a.title}</h3>
-      <p class="card-meta">${a.meta}</p>
-      <div class="draft" id=${id} data-open=${open} inert=${!open}>
-        <div class="draft-inner">
-          <dl>${a.preview.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
-          ${a.preview.body && html`<p class="draft-body">${a.preview.body}</p>`}
-        </div>
-      </div>
+  const fold = a.preview ? html`
+    <dl>${a.preview.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+    ${a.preview.body && html`<p class="draft-body">${a.preview.body}</p>`}` : a.fold;
+  const rest = html`
+      ${a.body}
+      ${fold && html`<div class="draft" id=${id} data-open=${open} inert=${!open}><div class="draft-inner">${fold}</div></div>`}
       <div class="card-actions" aria-live="polite">
         ${s === 'pending' || s === 'failed'
-          ? html`<button key="yes" class="btn primary small swap" onClick=${() => onAnswer('approve')}>${s === 'failed' ? 'Try again' : 'Approve'}</button>
-                 <button key="no" class="btn secondary small swap" onClick=${() => onAnswer('deny')}>Deny</button>`
+          ? html`<button key="yes" class="btn primary small swap" onClick=${() => answer('approve')}>${s === 'failed' ? 'Try again' : 'Approve'}</button>
+                 <button key="no" class="btn deny small swap" onClick=${() => answer('deny')}>Deny</button>`
           : html`<p key=${s} class="card-done" data-state=${s}>${s === 'sending' ? html`<span class="spinner" aria-hidden="true"></span>${a.doing}…`
               : s === 'approved' ? html`<${Icon} name="check" size=${14} />${a.done}` : a.notDone}</p>`}
-        <button class="btn small ghost push" aria-expanded=${open} aria-controls=${id} onClick=${() => setOpen(!open)}>Preview<${Icon} name="chevron-down" size=${14} /></button>
+        ${a.canEdit && html`<button key="edit" class="btn small ghost push" onClick=${onEdit}><${Icon} name="pencil" size=${14} />Edit</button>`}
+        ${fold && html`<button key="fold" class="btn small ghost ${a.canEdit ? '' : 'push'}" aria-expanded=${open} aria-controls=${id} onClick=${() => setOpen(!open)}>${a.foldLabel ?? 'Preview'}<${Icon} name="chevron-down" size=${14} /></button>`}
+      </div>`;
+  return html`
+    <section class="result-card approval" data-state=${s} aria-label=${a.title}>
+      <div class="card-top">
+        <div aria-live="polite"><p class="card-label" key=${label}>${label}</p></div>
+        <button ref=${toggle} class="btn small ghost" aria-expanded=${!a.closed} aria-controls=${id + '-card'} onClick=${onToggle}>${a.closed ? 'Open card' : 'Close card'}<${Icon} name="chevron-down" size=${14} /></button>
       </div>
+      <h3>${a.title}</h3>
+      <p class="card-meta">${a.meta}</p>
+      <div class="draft card-fold" id=${id + '-card'} data-open=${!a.closed} inert=${!!a.closed} onTransitionEnd=${settle}><div class="draft-inner">${rest}</div></div>
     </section>`;
 }
 

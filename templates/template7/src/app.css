@@ -350,7 +350,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 
 /* ---------- Conversation ---------- */
 .conversation { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
-.thread { overflow-y: auto; scrollbar-gutter: stable; min-height: 0; }
+.thread { position: relative; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; } /* positioned: holds its messages' .sr-only text, which would stretch the window under a tall chat */
 .toolbar {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; gap: 12px;
@@ -421,30 +421,30 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .result-card dl > div:first-child { border-top: 0; }
 .result-card dd { color: var(--color-text-secondary); }
 /* The card that waits on you. Wash and label follow its state: orange until there's a result (sending included),
-   then green if it worked, red if it failed. Grey if denied. --state is a registered colour (@property at the end of
+   then green if it worked, red if it failed or you denied it. --state is a registered colour (@property at the end of
    this file) so both fade between states; a gradient alone can't transition. */
 .approval {
   --state: var(--color-waiting);
   align-self: flex-start; width: min(440px, 100%); position: relative; overflow: hidden; isolation: isolate;
+  scroll-margin-top: 78px; /* clear of the sticky header */
   transition: --state var(--duration-medium) var(--ease-out);
 }
 .approval[data-state="approved"] { --state: var(--color-text-success); }
-.approval[data-state="failed"] { --state: var(--color-danger); }
-.approval[data-state="denied"] { --state: var(--color-text-tertiary); }
+.approval:is([data-state="failed"], [data-state="denied"]) { --state: var(--color-danger); }
 .approval::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--state) 6%, transparent), transparent 70%);
-  transition: opacity var(--duration-medium) var(--ease-out);
 }
-.approval[data-state="denied"]::after { opacity: 0; }
 .approval .btn.primary { background: var(--color-fill-accent); color: var(--color-fill-accent-ink); }
-.approval .card-actions .btn:is(.primary, .secondary) { padding: 0 14px; } /* Approve / Deny */
+.approval .card-actions .btn:is(.primary, .deny) { padding: 0 14px; } /* Approve / Deny */
+/* Deny: a "no", not a delete, so it rests grey, leaving Approve the only colored button, and shows the notices' red tint on hover. */
+.btn.deny { background: var(--color-bg-tertiary); }
+@media (hover: hover) { .btn.deny:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 12%, transparent); } }
 @media (hover: hover) { .approval .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-fill-accent) 86%, var(--color-bg)); } }
 .card-label { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-accent); margin-bottom: 6px; }
 .approval .card-label { color: var(--state); }
-.approval[data-state="denied"] .card-label { color: var(--color-text-secondary); }
 .card-meta { display: block; color: var(--color-text-secondary); }
-.card-actions { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 12px; }
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; margin-top: 12px; }
 .card-done { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
 .spinner { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
@@ -464,6 +464,29 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .result-card .draft dl > div { grid-template-columns: 72px minmax(0, 1fr); }
 .result-card .draft dl > div:first-child { border-top: 0.5px solid var(--color-divider); }
 .draft-body { padding: 10px 0 2px; border-top: 0.5px solid var(--color-divider); white-space: pre-wrap; }
+/* An agent's settings on its approval card (AgentChange.js): label above value. An update puts Current and Updated side by side at every width, each with its own label. */
+.approval:has(.setting-list) { width: min(560px, 100%); }
+.approval:has(.setting-list[data-update]) { width: min(720px, 100%); }
+.setting-heads, .result-card dl.setting-list[data-update] > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.setting-heads, .setting-list dt { font-size: var(--text-caption); line-height: var(--leading-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.setting-heads { padding: 12px 0 8px; color: var(--color-text); } /* a step above the setting names under them */
+.setting-none { margin-top: 12px; }
+.draft .setting-list[data-update] { margin-top: 0; } /* carries on from the heads or rows above it */
+/* Close card: everything under the header folds. The inner box reaches the card's edges, so it clips neither the changed rows nor a focus ring. */
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-top > div { min-width: 0; }
+.approval > :is(h3, .card-meta) { overflow-wrap: anywhere; }
+.card-top .btn { flex: none; margin: -7px -8px -7px 0; } /* centred on the label's 18px line; its text ends at the card's padding, as All settings does */
+.card-fold > .draft-inner { margin: 0 -16px -16px; padding: 0 16px 16px; }
+.result-card dl.setting-list > div { grid-template-columns: minmax(0, 1fr); row-gap: 2px; border-top: 0.5px solid var(--color-divider); }
+.setting-list dd { white-space: pre-wrap; overflow-wrap: anywhere; } /* long Windows paths wrap anywhere */
+.setting-list dd:last-child { color: var(--color-text); }
+.setting-list dd .avatar { display: inline-block; vertical-align: middle; margin-right: 8px; }
+/* The changed rows share one rounded blue panel (blue = new). Solid, so the state's wash behind it can't change the blue as the card grows. */
+.setting-list:has(> [data-changed]) { margin-inline: -8px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-text-accent) 8%, var(--color-surface)); }
+[data-theme="dark"] .setting-list:has(> [data-changed]) { background: #262e3d; } /* picked by eye: 12% blue, with the warmth it had over the orange wash */
+.setting-list > [data-changed] { padding-inline: 8px; }
+.approval .setting-list > [data-changed]:first-child, .setting-list:has(> [data-changed]) + .draft .setting-list > :first-child { border-top: 0; } /* no line along the panel's rounded edges */
 .connect { display: flex; align-items: center; gap: 14px; max-width: 560px; }
 .source-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-xl); background: var(--color-bg-tertiary); color: var(--tint); }
 .connect-text { flex: 1; min-width: 0; }
@@ -1295,6 +1318,7 @@ html[data-rail] {
     forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
     & :not(.tip) { color: inherit; }
   }
+  .setting-list > [data-changed] { outline: 2px solid Highlight; outline-offset: -2px; }
   .avatar, .tint-choice span[data-tint] { forced-color-adjust: none; } /* here the colour is the information */
   svg:not(.avatar), .tip { forced-color-adjust: auto; }
   .switch::before { top: 1px; left: 1px; background: ButtonText; }

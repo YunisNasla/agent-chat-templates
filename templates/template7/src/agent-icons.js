@@ -76,6 +76,7 @@ export const AGENT_ICONS = [
 
 // Hat and gear colors (tokens.css). `ink` flips with the theme so it never vanishes into the background.
 export const TINTS = ['blue', 'teal', 'violet', 'pink', 'green', 'orange', 'brown', 'ink'];
+export const tintName = (t) => (t === 'ink' ? 'Black or white' : t);
 
 // ---- Turning toward the pointer (Sidebar.js drives it with a spring) ----
 // A 3D illusion on flat art: each data-on part sits at a point on an ellipsoid (rock or cap). Turning rotates that

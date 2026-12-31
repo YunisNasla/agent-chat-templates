@@ -1,7 +1,7 @@
 import { html } from 'htm/preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, Avatar, usePresence, formatTime, toMin } from '../ui.js';
-import { AGENT_ICONS, TINTS } from '../agent-icons.js';
+import { AGENT_ICONS, TINTS, tintName } from '../agent-icons.js';
 
 // App-drawn dropdowns, so they look the same on macOS and Windows. The popup is a manual popover: the top layer puts it
 // above the modal sheet and out of reach of the sheet body's scroll clipping. Its shell is the right-click .menu.
@@ -169,7 +169,7 @@ export function IconPicker({ agent, onChange }) {
             ${TINTS.map((t) => html`
               <label class="tint-choice" title=${t}>
                 <input type="radio" name="tint" value=${t} checked=${agent.tint === t} onChange=${() => onChange({ tint: t })} />
-                <span data-tint=${t}></span><span class="sr-only">${t === 'ink' ? 'Black or white' : t}</span>
+                <span data-tint=${t}></span><span class="sr-only">${tintName(t)}</span>
               </label>`)}
           </div>
         </div>

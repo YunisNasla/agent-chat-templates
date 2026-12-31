@@ -29,6 +29,8 @@ const BLANK = {
   memory: true,                                             // memory.enabled
   maxCalls: 30, maxMinutes: 10,                             // limits.max_tool_calls, .max_minutes
 };
+// Only the card's own fields, defaults filled in: no status, id or anything a proposal made up.
+export const fieldsOf = (agent) => Object.fromEntries(Object.entries(BLANK).map(([k, blank]) => [k, agent[k] ?? blank]));
 // Number fields a save checks, in page order: [key, its page, min, max].
 const NUMBERS = [['compactAt', 'model', 1], ['summaryTokens', 'model', 1], ['maxCalls', 'advanced', 1], ['maxMinutes', 'advanced', 1, 120]];
 
@@ -36,7 +38,7 @@ const NUMBERS = [['compactAt', 'model', 1], ['summaryTokens', 'model', 1], ['max
 const nameKey = (name) => { const h = handle(name); return h === '@' ? name.trim().toLowerCase() : h; };
 
 // What stops a save: { key: message }, in page order, so the first is the one to show.
-function problems(v, others) {
+export function problems(v, others) {
   const found = {};
   if (!v.name.trim()) found.name = 'Give the agent a name';
   else if (others.some((a) => nameKey(a.name) === nameKey(v.name))) found.name = 'An agent with this name already exists';
@@ -110,7 +112,8 @@ const RowSelect = ({ id, label, ...props }) => html`
 
 const Callout = ({ children }) => html`<div class="callout"><${Icon} name="info" /><p>${children}</p></div>`;
 
-export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFull, onSave, onDelete, onClose }) {
+// proposal: the values belong to an approval card, and Save only updates that card. Nothing here may touch the agent itself.
+export function AgentSheet({ agent, draft, proposal, handoff, agents, defaultModel, pinFull, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const pageRef = useRef(null);
   // A new agent starts on a random color (or a welcome template's name, description, Roxie and color); editing keeps the agent's own, and fields it lacks take the defaults.
@@ -154,7 +157,7 @@ export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFul
   const submit = (e) => {
     e.preventDefault();
     // Only the sheet's own fields go back: `v` copied the agent when the sheet opened, and its status etc. may be stale now.
-    const fields = Object.fromEntries(Object.keys(BLANK).map((k) => [k, v[k]]));
+    const fields = fieldsOf(v);
     const found = problems(v, agents.filter((a) => a.id !== agent?.id));
     // Summarizing is off, so its two numbers can't be corrected: a bad one goes back to what the card opened with.
     if (!v.compact && (found.compactAt || found.summaryTokens)) {
@@ -218,11 +221,11 @@ export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFul
         <input id="agent-desc" value=${v.description} onInput=${set('description')} aria-describedby="agent-desc-hint" autocomplete="off" />
         <p class="field-hint" id="agent-desc-hint">One-line summary of the agent.</p>
       </div>
-      <div class="group checks">
+      ${!proposal && html`<div class="group checks">
         <label><input type="checkbox" checked=${!!v.pinned} disabled=${pinFull && !agent?.pinned}
           onChange=${(e) => put({ pinned: e.currentTarget.checked ? agent?.pinned || Date.now() : 0 })} />
           Pin to the top of the sidebar${pinFull && !agent?.pinned && html`<span class="muted push">3 pinned already</span>`}</label>
-      </div>`,
+      </div>`}`,
 
     instructions: () => html`
       <div class="field">
@@ -413,7 +416,7 @@ export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFul
         <span class="field-label" id="agent-manifest-label">Manifest (JSON)</span>
         <pre class="manifest" tabindex="0" aria-labelledby="agent-manifest-label">${MANIFEST}</pre>
       </div>
-      ${agent && html`
+      ${agent && !proposal && html`
         <section class="danger-zone">
           <div class="danger-text">
             <h4 class="section-title">Delete this agent</h4>
@@ -447,7 +450,7 @@ export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFul
         </div>
         <footer class="sheet-foot">
           <button type="button" class="btn soft" onClick=${leave}>Cancel</button>
-          <button type="submit" class="btn ink">${agent ? 'Save' : 'Create agent'}</button>
+          <button type="submit" class="btn ink">${agent || proposal ? 'Save' : 'Create agent'}</button>
         </footer>
       </form>
     </dialog>
