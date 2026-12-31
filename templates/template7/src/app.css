@@ -235,7 +235,7 @@ html[data-ready] .details .routine-sub {
 :is(.pin, .side-row) { width: 100%; text-align: inherit; } /* buttons that lay out as plain blocks */
 .pin {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 10px 3px 8px; /* 3: "Morning Brief" just fits */ border-radius: var(--radius-xl);
+  padding: 10px 4px 8px; border-radius: var(--radius-xl);
   transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out);
 }
 .pin:active { scale: 0.97; }

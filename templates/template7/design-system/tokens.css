@@ -110,9 +110,9 @@
   --text-body: 17px;      --leading-body: 1.4706;     --tracking-body: 0em;
   --text-subhead: 21px;   --leading-subhead: 1.1905;  --tracking-subhead: 0.011em;
   --text-title: 24px;     --leading-title: 1.1667;    --tracking-title: 0.009em;
-  /* Regular is 460, not 400: on a 1x screen a 15px stroke is about one pixel wide, and thinner ones break into greys and
-     look grainy. 460 is as solid as Grok Bot's text (measured 2026-12-29). Semibold matches SF Pro's 600. */
-  --weight-regular: 460;
+  /* Geist at the stem thickness Inter had at 15px (390 → 408, 585 → 582; Inter was matched to SF Pro's 400/600),
+     canvas-measured 2026-12-19. */
+  --weight-regular: 408;
   --weight-semibold: 582;
 
   /* Radius (Apple) */
