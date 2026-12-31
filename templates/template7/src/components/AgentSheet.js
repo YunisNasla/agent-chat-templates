@@ -23,6 +23,7 @@ const BLANK = {
   newFiles: 'allow', existingFiles: 'ask',                  // file_changes.new_files, .existing_files
   auto: false,                                              // schedule.enabled (off for new agents)
   days: [1, 2, 3, 4, 5], every: 60, from: '07:00', until: '18:00', // schedule.weekdays, .every_minutes, .active_hours
+  catchUp: true,                                            // schedule.run_on_startup_if_missed
   task: '',                                                 // task
   notify: true, notifyLevel: 'action',                      // notifications.desktop, .min_level
   memory: true,                                             // memory.enabled
@@ -374,7 +375,13 @@ export function AgentSheet({ agent, draft, handoff, agents, defaultModel, pinFul
                 onChange=${(until) => put({ until })} />
             </div>
           </div>
-        </fieldset>`}
+        </fieldset>
+        <div class="group checks reveal">
+          <label>
+            <input type="checkbox" checked=${v.catchUp} disabled=${manual} onChange=${(e) => put({ catchUp: e.currentTarget.checked })} />
+            <span class="source-text"><span class="source-name">Catch up after a missed run</span><span class="source-desc">If the computer was asleep or the app was closed, run once when it's back.</span></span>
+          </label>
+        </div>`}
       <div class="field">
         <label for="agent-task">What should it do on each run?</label>
         <textarea id="agent-task" rows="4" value=${v.task} onInput=${set('task')} aria-describedby="agent-task-hint"
