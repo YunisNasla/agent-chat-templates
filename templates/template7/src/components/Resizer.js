@@ -16,6 +16,8 @@ const syncRail = () => root.toggleAttribute('data-rail', narrow.matches || pref(
 ['sa4-sidebar-width', 'sa4-details-width'].forEach((k) => localStorage.removeItem(k)); // widths saved by an earlier build
 syncRail();
 narrow.addEventListener('change', syncRail);
+// The rail's Expand button: back to the tokens' 300px, eased by the .app grid transition.
+export const expandSidebar = () => { root.style.removeProperty(PROP.sidebar); syncRail(); };
 
 const widthOf = (sel) => document.querySelector(sel)?.getBoundingClientRect().width ?? 0;
 const cap = () => Math.max(DETAILS_MIN, (innerWidth - widthOf('.sidebar')) / 2);

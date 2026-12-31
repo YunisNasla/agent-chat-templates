@@ -285,11 +285,11 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
     opacity var(--duration-medium) var(--ease-out) 400ms, translate var(--duration-medium) var(--ease-out) 400ms;
   @starting-style { opacity: 0; translate: 0 8px; }
 }
-.key-note::before {
+:is(.key-note, .side-expand)::before {
   content: ""; position: absolute; inset: -16px 0 auto; height: 16px; pointer-events: none;
   background: linear-gradient(transparent, var(--color-sidebar-tint));
 }
-.sidebar:has(.key-note[data-on="true"]) .side-scroll { padding-bottom: 16px; scroll-padding-bottom: 16px; }
+:is(.sidebar:has(.key-note[data-on="true"]), html[data-rail] .sidebar) .side-scroll { padding-bottom: 16px; scroll-padding-bottom: 16px; }
 .key-text { flex: 1; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); }
 .key-hint { display: block; text-wrap: balance; font-size: var(--text-caption); line-height: var(--leading-caption); color: color-mix(in srgb, var(--color-text) 65%, transparent); } /* the usual grey is 4.4:1 on the red */
 .key-note .tip { display: none; } /* only the icon rail needs it */
@@ -298,6 +298,18 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .key-note[data-on="false"] {
   display: none; opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+}
+/* Expand sidebar: the icon rail's last item, a plain icon like the header's Details button. Not when the window forces the rail: there's nothing to expand to. */
+.side-expand {
+  display: none; z-index: 2; align-self: center; margin-bottom: 13px;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out), opacity var(--duration-medium) var(--ease-out);
+}
+.side-expand::before { inset-inline: -17px; } /* the rows' 70px, wider than the button */
+.key-note[data-on="true"] + .side-expand::before { display: none; } /* the note above has the fade */
+.key-note[data-on="false"] + .side-expand { margin-bottom: 21px; } /* on its own it sits a little higher */
+@media not (max-width: 860px) {
+  html[data-rail] .side-expand { display: inline-grid; @starting-style { opacity: 0; } }
 }
 .side-row {
   position: relative; display: flex; align-items: center; gap: 9px;
@@ -362,8 +374,8 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .toolbar-title h1 { font-size: var(--text-body-sm); line-height: 18px; /* name + 18px status line = 36px, the avatar's height */ font-weight: var(--weight-regular); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar-actions { display: flex; align-items: center; gap: 8px; }
 /* Header icons rest a step stronger than other icon buttons: 1px lines on a 1x screen read thin and grainy at 55%. */
-.toolbar { --icon-rest: color-mix(in srgb, var(--color-text) 75%, transparent); }
-[data-theme="dark"] .toolbar { --icon-rest: #e2e2e2; } /* Grok dark header icons: 226 */
+:is(.toolbar, .side-expand) { --icon-rest: color-mix(in srgb, var(--color-text) 75%, transparent); }
+[data-theme="dark"] :is(.toolbar, .side-expand) { --icon-rest: #e2e2e2; } /* Grok dark header icons: 226 */
 
 .messages {
   width: min(var(--chat-width), 100% - 48px); margin: 0 auto;
@@ -1301,8 +1313,8 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 html[data-rail] {
   .side-top { flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; }
   .side-top > :first-child { margin-right: 0; }
-  :is(.side-top, .key-note) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
-  :is(.side-top, .key-note) .tip { top: 50%; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
+  :is(.side-top, .key-note, .side-expand) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
+  :is(.side-top, .key-note, .side-expand) .tip { top: 50%; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
   .side-head h2, .side-row > .side-name, .side-meta { display: none; }
   .side-text, .pin-name, .key-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* as .sr-only: still read out */
   /* The list runs edge to edge, with the scrollbar's lane kept on both sides so the icons stay centred under Search

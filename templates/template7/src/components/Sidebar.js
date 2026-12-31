@@ -3,6 +3,7 @@ import { useState, useRef, useLayoutEffect } from 'preact/hooks';
 import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, MAX_PINS, EASE, still } from '../ui.js';
 import { ContextMenu } from './ContextMenu.js';
 import { ConfirmDelete } from './ConfirmDelete.js';
+import { expandSidebar } from './Resizer.js';
 
 const isMac = /Mac/.test(navigator.platform);
 
@@ -121,6 +122,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
   };
   // Focus moves to the gear first, so it returns there when Settings closes: by then the note may be gone.
   const addKey = () => { gear.current.focus(); actions.addKey(); };
+  const expand = () => { gear.current.focus(); expandSidebar(); }; // the button goes away with the rail, so focus moves first here too
   const closeMenu = (refocus) => { pop.hide(); if (refocus === true) menu.from.focus(); };
   // Act first, then fade the menu out, so nothing waits on the exit.
   const pick = (fn) => () => { fn(); pop.hide(); };
@@ -236,6 +238,9 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
         <${Icon} name="circle-alert" size=${16} />
         <span class="key-text">No API key configured<span class="key-hint">Add one in Settings → API key</span></span>
         <span class="tip" aria-hidden="true">No API key configured</span>
+      </button>
+      <button class="icon-btn side-expand has-tip" onClick=${expand} aria-label="Expand sidebar">
+        <${Icon} name="panel-left" size=${18} /><span class="tip" aria-hidden="true">Expand sidebar</span>
       </button>
 
       ${box.open && peeked && html`
