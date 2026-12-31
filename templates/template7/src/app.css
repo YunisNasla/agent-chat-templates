@@ -718,6 +718,25 @@ textarea::placeholder, input::placeholder { color: var(--color-text-secondary); 
 .welcome-name { font-weight: var(--weight-semibold); }
 .welcome-desc { font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
 
+/* Sign in: one card in place of the app. Centred when it fits, scrolls when it doesn't. Rises in once, as .sheet does. */
+.signin { min-height: 100vh; padding: 24px 16px; display: grid; place-items: center; background: var(--color-sidebar-tint); }
+.signin-card {
+  width: min(420px, 100%); padding: 32px; border-radius: var(--radius-sheet); background: var(--color-surface); box-shadow: var(--shadow-raised);
+  transition: opacity var(--duration) var(--ease-out), transform var(--duration) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+.signin-brand { display: flex; align-items: center; gap: 12px; font-size: var(--text-body); line-height: var(--leading-body); font-weight: var(--weight-semibold); }
+.signin h1 {
+  margin-top: 28px;
+  font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); font-weight: var(--weight-semibold);
+}
+.signin-intro { margin-top: 8px; color: var(--color-text-secondary); }
+.signin .notice { margin-top: 20px; }
+.signin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.signin-actions .ink { flex: 1 0 auto; } /* no room beside Try again: it wraps, not squeezes */
+.signin-actions svg { margin: 0 3px 1px -3px; } /* up onto the middle of the capitals; left for more room, without moving the label */
+.signin-note { margin-top: 16px; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
+
 /* ---------- Details ----------
    Grok's panel, matched letter for letter from a 1:1 screenshot (Geist sits ~1px lower in its line than Grok's font,
    hence the uneven row paddings). Near-white ground like the chat; 16px insets; 15/20 regular headings. */
@@ -1319,6 +1338,7 @@ html[data-rail] {
   html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
   .sheet { @starting-style { opacity: 0; transform: none; } }
   .sheet[data-closing] { transform: none; }
+  .signin-card { @starting-style { opacity: 0; transform: none; } }
   .sheet.confirm { @starting-style { opacity: 0; transform: none; } }
   .details { @starting-style { opacity: 0; transform: none; } }
   .details[data-closing] { transform: none; }
@@ -1348,7 +1368,7 @@ html[data-rail] {
 @media (forced-colors: active) {
   /* Edges */
   :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
-    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .palette, .menu, .peek, .key-note, .app[data-overlay] .details) { border: 1px solid; }
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .key-note, .app[data-overlay] .details) { border: 1px solid; }
   .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
   /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
   :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),

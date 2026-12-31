@@ -8,6 +8,7 @@ import { Conversation } from './components/Conversation.js';
 import { Activity } from './components/Activity.js';
 import { Details } from './components/Details.js';
 import { Welcome } from './components/Welcome.js';
+import { SignIn } from './components/SignIn.js';
 import { StartPicker } from './components/StartPicker.js';
 import { AgentSheet, fieldsOf, problems } from './components/AgentSheet.js';
 import { proposed, changedFields } from './components/AgentChange.js';
@@ -19,7 +20,8 @@ import { nextRun, usePresence, MAX_PINS } from './ui.js';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const wide = matchMedia('(min-width: 1181px)'); // Details fits beside the chat (app.css)
-const fresh = new URLSearchParams(location.search).has('welcome'); // ?welcome: start with nothing, as on first open
+const query = new URLSearchParams(location.search);
+const fresh = query.has('welcome'); // ?welcome: start with nothing, as on first open
 let posted = 0; // numbers new messages; the agent service will send its own ids
 
 function App() {
@@ -307,6 +309,8 @@ function App() {
     signOut() { setAccount((a) => ({ ...a, state: 'out' })); },
     openPalette() { palette.show(); },
   };
+
+  if (query.has('signin')) return html`<${SignIn} failed=${query.get('signin') === 'failed'} />`;
 
   const agent = view.kind === 'agent' ? agents.find((a) => a.id === view.id) : null;
   const room = view.kind === 'room' ? rooms.find((r) => r.id === view.id) : null;
