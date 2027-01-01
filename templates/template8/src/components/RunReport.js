@@ -30,6 +30,15 @@ function Finding({ f }) {
     </li>`;
 }
 
+// How much needs you, before you read on: "2 Action needed  1 Info". One finding shows its own level right below, so it gets none.
+function Tally({ findings }) {
+  if (findings.length < 2) return null;
+  return html`<ul class="report-tally" role="list">${ORDER.map((level) => {
+    const { label, icon, tone } = LEVELS[level], n = findings.filter((f) => levelOf(f) === level).length;
+    return n > 0 && html`<li class="finding-level" data-tone=${tone}><${Icon} name=${icon} size=${14} />${n} ${label}</li>`;
+  })}</ul>`;
+}
+
 // What a run came to, in one card that is there from its start. m: a message with run (data.js); its text is the report's title.
 // onRunAgain: for a failed run; left out while the agent is running.
 export function RunReport({ m, onRunAgain }) {
@@ -39,7 +48,7 @@ export function RunReport({ m, onRunAgain }) {
   return html`
     <section class="result-card report" data-state=${state} aria-label=${m.text ? `${label}: ${m.text}` : label}>
       <div class="card-top">
-        <div aria-live="polite"><p class="card-label" key=${label}>${dot && html`<${StatusDot} status=${dot} />`}${label}</p></div>
+        <div aria-live="polite"><p class="card-label" key=${label}>${dot ? html`<${StatusDot} status=${dot} />` : html`<${Icon} name="file-text" />`}${label}</p></div>
         <time>${dot && 'Started '}${clock(m.at)}</time>
       </div>
       <div class="report-body" key=${dot ? 'on' : state}>
@@ -47,6 +56,7 @@ export function RunReport({ m, onRunAgain }) {
           : state === 'stopped' ? html`<p class="muted">Stopped before it finished, so there's no report.</p>`
           : html`
             <h3>${m.text}</h3>
+            <${Tally} findings=${findings} />
             ${state === 'failed' && html`<div class="notice" role="alert"><${Icon} name="circle-alert" /><p>${m.error}</p>
               ${onRunAgain && html`<button class="btn secondary small" onClick=${onRunAgain}>Run again</button>`}</div>`}
             ${findings.length > 0 ? html`<ul role="list">${findings.map((f) => html`<${Finding} f=${f} />`)}</ul>`

@@ -35,7 +35,7 @@
     };
     const el = document.getElementById('card');
     const draw = (m, again) => { render(null, el); render(html`<${RunReport} m=${{ id: 't', at: 0, text: 'Title', run: {}, ...m }} onRunAgain=${again} />`, el); return el; };
-    const has = (sel) => !!el.querySelector(sel), label = () => el.querySelector('.card-label').textContent;
+    const has = (sel) => !!el.querySelector(sel), label = () => el.querySelector('.card-label').textContent.trim();
 
     // The card
     is('states', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map(runState), ['running', 'stopped', 'failed', 'done']);
@@ -54,6 +54,8 @@
 
     draw({ run: { findings: [{ level: 'odd', title: 'A', text: '<img src=x>', sources: [{ label: 'Good', url: 'https://a.example.com/1' }, { label: 'Bad', url: 'javascript:alert(1)' }, { label: 'Plain' }] }, { level: 'urgent', title: 'B', changed: true, actions: ['Do it'] }] } });
     is('findings: title and level', [...el.querySelectorAll('.finding-head')].map((f) => f.textContent.trim()), ['UrgentBChanged', 'InfoA']);
+    const tally = () => [...el.querySelectorAll('.report-tally li')].map((l) => l.textContent.trim());
+    is('summary: worst first, unknown level as Info', tally(), ['1 Urgent', '1 Info']);
     is('findings: actions, or none needed', [...el.querySelectorAll('.finding')].map((f) => [f.querySelectorAll('.finding-actions li').length, f.textContent.includes('No action needed')]), [[1, false], [0, true]]);
     is('findings: one link, opened outside', [...el.querySelectorAll('a')].map((a) => [a.href, a.target, a.rel]), [['https://a.example.com/1', '_blank', 'noreferrer']]);
     is('findings: agent text is never HTML', has('img'), false);
@@ -62,6 +64,12 @@
     is('only still open', [el.textContent.includes('Nothing new to report'), [...el.querySelectorAll('.still-open li')].map((l) => l.textContent.trim())], [true, ['Action needed: D', 'Info: C']]);
     draw({});
     is('nothing at all', [el.textContent.includes('Nothing new to report'), has('.still-open')], [true, false]);
+    is('summary: none without findings', has('.report-tally'), false);
+    draw({ run: { findings: [{ level: 'action', title: 'A' }] } });
+    is('summary: none for one finding', has('.report-tally'), false);
+    draw({ run: { findings: [{ level: 'info', title: 'A' }, { level: 'action', title: 'B' }, { level: 'action', title: 'C' }], open: [{ level: 'urgent', title: 'D' }] } });
+    is('summary: counts new findings only', tally(), ['2 Action needed', '1 Info']);
+    is('bar: a dot while the run is on, else the icon', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map((m) => { draw(m); return [has('.card-label .dot'), has('.card-label svg')]; }), [[true, false], [false, true], [false, true], [false, true]]);
     draw({ error: 'File is open', run: { open: [{ level: 'info', title: 'C' }] } }, () => {});
     is('failed: reason, Run again, no "nothing new"', [has('.notice button'), el.textContent.includes('File is open'), el.textContent.includes('Nothing new')], [true, true, false]);
     draw({ error: 'x' });

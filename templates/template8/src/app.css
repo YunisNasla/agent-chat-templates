@@ -536,9 +536,14 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .setting-list:has(> [data-changed]) { margin-inline: -8px; border-radius: var(--radius-lg); background: var(--color-changed); }
 .setting-list > [data-changed] { padding-inline: 8px; }
 .approval .setting-list > [data-changed]:first-child, .setting-list:has(> [data-changed]) + .draft .setting-list > :first-child { border-top: 0; } /* no line along the panel's rounded edges */
-/* Run report (RunReport.js): one card per run, from its start. Everything under the top line arrives together when the run ends. */
-.report { overflow-wrap: anywhere; }
-.report .card-label { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+/* Run report (RunReport.js): one card per run, from its start. The grey bar across its top tells it from every other card. Everything under the bar arrives together when the run ends. */
+.report { padding: 0; overflow-wrap: anywhere; }
+.report .card-top { align-items: center; padding: 10px var(--inset-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-bottom: 0.5px solid var(--color-divider); background: var(--color-secondary); }
+.report-body { padding: 14px var(--inset-card) var(--inset-card); }
+.report .card-label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--color-text); }
+.report .card-label svg { flex: none; }
+.report h3 { font-size: var(--text-body); line-height: calc(24 / 17); }
+.report-tally { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .report[data-state="waiting"] .card-label { color: var(--color-waiting); }
 .report[data-state="failed"] .card-label { color: var(--color-danger); }
 .report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
