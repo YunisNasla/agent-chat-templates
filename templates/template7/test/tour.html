@@ -49,7 +49,7 @@
 
     const kept = localStorage.getItem('sa4-tour');
     const walk = async (w, h) => {
-      const { frame, $, button, press, load, hits, seen } = open();
+      const { frame, $, $$, button, press, load, hits, seen } = open();
       await load('?welcome', w, h);
       for (const [i, want] of CARDS.entries()) {
         is(`${w}×${h} card ${i + 1}: title, what's open, parts marked`, seen(), want);
@@ -68,6 +68,15 @@
         if (part) {
           const box = ($('[data-tour]').closest('.card-page, .sheet-body, .start-picker') ?? $('.app')).getBoundingClientRect();
           is(`${w}×${h} card ${i + 1}: first part in view, not under the tour`, hits(part, box) && !hits({ left: part.left, right: part.right, top: part.top, bottom: Math.min(part.bottom, box.bottom) }, card), true); // the rest of a tall part is scrolled out of sight
+        }
+        if (sheet) {
+          const page = $('.card-page, .settings .sheet-body, .start-picker'), pane = $('.tour-scroll'), at = (r, x, y) => frame.contentDocument.elementFromPoint(r.left + x, r.top + y);
+          const size = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, el.scrollHeight - el.clientHeight].map(Math.round); };
+          is(`${w}×${h} card ${i + 1}: the scrolling pane lies over the page`, [size(pane), pane.contains(at(page.getBoundingClientRect(), 40, 40))], [size(page), true]);
+          const used = $$('.card-nav button, .sheet-foot button, .sheet-head button').filter((b) => b.closest('[open]:not(.tour)') && b.contains(at(b.getBoundingClientRect(), 9, 9)));
+          is(`${w}×${h} card ${i + 1}: tabs and buttons stay blocked`, used.length, 0);
+          pane.scrollTop = 1e6; await wait(60);
+          is(`${w}×${h} card ${i + 1}: scrolls to its page's end`, Math.round(page.scrollTop), page.scrollHeight - page.clientHeight); // and the next card still has to show its own part
         }
         const box = $('.tour .btn.ink').getBoundingClientRect();
         is(`${w}×${h} card ${i + 1}: its buttons are on top`, $('.tour').contains(frame.contentDocument.elementFromPoint(box.left + 9, box.top + 9)), true);
@@ -103,7 +112,7 @@
       await press('Back');
       is('Back keeps focus too, when it closes one', frame.contentDocument.activeElement.textContent, 'Back');
       await press('Next');
-      is('What it opened can only be looked at', $('.settings').contains(frame.contentDocument.elementFromPoint(400, 400)), false);
+      is('What it opened can\'t be clicked', $('.settings').contains(frame.contentDocument.elementFromPoint(400, 400)), false);
       $('.tour').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1, clientX: 5, clientY: 5 }));
       $('.tour').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 5, clientY: 5 })); await wait(400);
       is('A click outside does not end it', title(), 'Your account');

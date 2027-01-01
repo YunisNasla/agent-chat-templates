@@ -42,7 +42,8 @@ export const STEPS = [
     body: html`<p>That's the tour. Create your agent, then chat with it, click <strong>Run now</strong> to try its task, or leave it on a schedule. You can relaunch this tutorial any time from <strong>Settings → Help → Launch Tutorial</strong>.</p>` },
 ];
 
-// The tour's card. It is the top modal, so everything behind it can only be looked at.
+// The tour's card. It is the top modal, so nothing behind it can be used. The screen a step opened can still be scrolled:
+// a see-through pane lies over its page and carries the scrolling across. Inside this dialog, so it isn't blocked too.
 // Its title takes focus, as in UpdateCard: a ring around Next would compete with the outlined part.
 // onStep(step, swap): show that card. swap: one open card gives way to another, so the dim behind them holds (app.css).
 export function Tour({ step, onStep, onEnd }) {
@@ -51,6 +52,7 @@ export function Tour({ step, onStep, onEnd }) {
   const moving = useRef(false); // an open card is on its way out, and the next step follows it
   // Not useSheet's own props: they close on a click outside, and a stray click shouldn't end the tour.
   const { ref, close, leave, closing } = useSheet(onEnd, () => { if (!moving.current) { exitCard(true); close(); } });
+  const pane = useRef(null);
   const was = useRef(null); // on the last step: where this card sat, what was open under it, and the button pressed
 
   // main.js closes the cards it opened by no longer drawing them; this plays their usual exit first.
@@ -88,9 +90,26 @@ export function Tour({ step, onStep, onEnd }) {
     if (!same) { ref.current.close(); ref.current.showModal(); }
     (button.isConnected ? button : ref.current.querySelector('h2')).focus(); // the button pressed keeps focus; card 1 has no Back
     if (!at) return;
-    const part = document.querySelector('[data-tour]');
-    const tall = part.offsetHeight > part.closest('.sheet-body, .card-page, .sheet').clientHeight;
-    part.scrollIntoView({ block: tall ? 'start' : 'center', behavior: same && !still() ? 'smooth' : 'instant' });
+    const part = document.querySelector('[data-tour]'), page = part.closest('.sheet-body, .card-page, .sheet'), over = pane.current;
+    const place = () => {
+      const { left, top, width, height } = page.getBoundingClientRect();
+      for (const [k, px] of Object.entries({ left, top, width, height })) over.style[k] = px + 'px';
+      over.firstElementChild.style.height = `calc(100% + ${page.scrollHeight - page.clientHeight}px)`; // the same way to go as the page
+      over.tabIndex = page.scrollHeight > page.clientHeight ? 0 : -1; // a click or Tab lets the keys scroll it; no Tab stop if it all fits
+    };
+    if (!same) over.showPopover();
+    place();
+    // The pane does the scrolling, so find where the part is, then go there from where the page was.
+    const from = page.scrollTop, smooth = same && !still();
+    part.scrollIntoView({ block: part.offsetHeight > page.clientHeight ? 'start' : 'center', behavior: 'instant' });
+    const to = page.scrollTop;
+    if (smooth) page.scrollTop = from;
+    over.scrollTop = page.scrollTop;
+    if (smooth) over.scrollTo({ top: to, behavior: 'smooth' });
+    over.onscroll = () => { page.scrollTop = over.scrollTop; };
+    addEventListener('resize', place);
+    addEventListener('transitionend', place); // the card moves a little as it opens
+    return () => { removeEventListener('resize', place); removeEventListener('transitionend', place); };
   }, [step]);
 
   return html`
@@ -110,5 +129,6 @@ export function Tour({ step, onStep, onEnd }) {
         ${step > 0 && html`<button type="button" class="btn soft" key="back" onClick=${() => go(step - 1)}>Back</button>`}
         <button type="button" class="btn ink" key="next" onClick=${() => (last ? leave() : go(step + 1))}>${last ? 'Done' : 'Next'}</button>
       </div>
+      ${at && html`<div class="tour-scroll" popover="manual" ref=${pane} key=${at} role="group" aria-label="${title}, scrollable page"><div></div></div>`}
     </dialog>`;
 }

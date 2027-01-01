@@ -1095,6 +1095,13 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .app[data-tour-on] > .settings .sheet-body { padding-top: 12px; } /* room for the outline above Account */
 .app[data-tour-on] > .sheet:not(.tour) { translate: var(--tour-shift, -182px) 0; }
 .sheet.settings { --tour-shift: -52px; }
+/* The pane that scrolls the page under it (Tour.js). Its own scrollbar is see-through: the one you see and drag is the page's. */
+.tour-scroll {
+  position: fixed; inset: auto; margin: 0; border: 0; padding: 0; background: none; /* undo the [popover] UA box */
+  overflow-y: auto; scrollbar-gutter: stable; scrollbar-color: transparent transparent;
+}
+.tour-scroll:focus-visible { outline-offset: -2px; border-radius: var(--radius-sheet); }
+.app[data-tour-on] .agent-card .manifest { max-height: none; } /* a scroll box inside the page would be out of reach */
 @media (max-width: 1219px) { /* too narrow for both side by side: the tour card goes underneath */
   .app[data-tour-on] > .sheet:not(.tour) { translate: none; margin-top: 16px; max-height: calc(100vh - 292px); }
   .app[data-tour-on] > .agent-card { height: calc(100vh - 292px); }
