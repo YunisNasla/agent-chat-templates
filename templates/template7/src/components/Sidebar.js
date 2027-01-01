@@ -1,5 +1,5 @@
 import { html } from 'htm/preact';
-import { useState, useRef, useLayoutEffect } from 'preact/hooks';
+import { useState, useRef, useEffect, useLayoutEffect } from 'preact/hooks';
 import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, MAX_PINS, EASE, still } from '../ui.js';
 import { ContextMenu } from './ContextMenu.js';
 import { ConfirmDelete } from './ConfirmDelete.js';
@@ -115,11 +115,23 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
   };
   // The + menu hangs under its button, not at the pointer. A second click on the button closes it.
   const openFrom = (kind, name) => (e) => {
-    const trigger = e.currentTarget, r = trigger.getBoundingClientRect();
+    const trigger = e.currentTarget, r = trigger.getBoundingClientRect(), at = document.activeElement;
     if (pop.open && !pop.closing && menu.trigger === trigger) return closeMenu(true);
-    setMenu({ kind, item: { name }, from: trigger, trigger, kb: e.detail === 0, x: r.left, y: r.bottom + 6, n: (menu?.n || 0) + 1 });
+    hidePeek();
+    setMenu({ kind, item: { name }, from: at.closest('.menu') ? menu.from : at, trigger, kb: e.detail === 0, x: r.left, y: r.bottom + 6, n: (menu?.n || 0) + 1 });
     pop.show();
   };
+  // Ctrl N presses +. A press without a pointer opens the menu with New agent highlighted, and a second one closes it.
+  const plus = useRef(null);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'n') return;
+      e.preventDefault(); // the browser's new window, even when ours does nothing: over any dialog
+      if (!e.repeat && !document.querySelector('dialog[open]')) plus.current.click();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   // Focus moves to the gear first, so it returns there when Settings closes: by then the note may be gone.
   const addKey = () => { gear.current.focus(); actions.addKey(); };
   const expand = () => { gear.current.focus(); expandSidebar(); }; // the button goes away with the rail, so focus moves first here too
@@ -168,7 +180,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
         <button class="btn pill side-round has-tip" onClick=${actions.openPalette} aria-label="Search or jump to" aria-keyshortcuts=${isMac ? 'Meta+K' : 'Control+K'}>
           <${Icon} name="magnifier" size=${16} /><span class="tip" aria-hidden="true">Search</span>
         </button>
-        <button class="btn pill side-round has-tip" onClick=${openFrom('new', 'New')} aria-label="New" aria-haspopup="menu" aria-expanded=${!!(pop.open && menu?.kind === 'new')}>
+        <button ref=${plus} class="btn pill side-round has-tip" onClick=${openFrom('new', 'New')} aria-label="New" aria-keyshortcuts="Control+N" aria-haspopup="menu" aria-expanded=${!!(pop.open && menu?.kind === 'new')}>
           <${Icon} name="plus" size=${18} /><span class="tip" aria-hidden="true">New</span>
         </button>
       </div>

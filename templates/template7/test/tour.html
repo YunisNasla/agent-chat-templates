@@ -127,6 +127,20 @@
       $('.side-top button').click(); await wait(700);
       const s = $('.settings').getBoundingClientRect();
       is('Settings is centred again', Math.abs(s.left + s.width / 2 - 640) < 1, true);
+
+      // Ctrl N, which card 7 tells people to press.
+      const ctrlN = async () => { frame.contentDocument.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true })); await wait(400); };
+      const focused = () => frame.contentDocument.activeElement;
+      await ctrlN();
+      is('Ctrl N does nothing over an open card', !!$('.menu[role="menu"]'), false);
+      frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(500);
+      $('.composer textarea').focus();
+      await ctrlN();
+      is('Ctrl N opens the + menu with New agent highlighted', [$$('.menu-item').map((b) => b.textContent.trim()), focused().textContent.trim()], [['New agent', 'New room'], 'New agent']);
+      await ctrlN();
+      is('Ctrl N again closes it and goes back to the message', [!!$('.menu[role="menu"]'), focused().tagName], [false, 'TEXTAREA']);
+      await ctrlN(); focused().click(); await wait(600);
+      is('New agent opens Create an agent', !!$('.start-picker[open]'), true);
     };
     localStorage.removeItem('sa4-tour');
     const stopped = (err) => is(`Stopped: ${err.stack}`, false, true);
