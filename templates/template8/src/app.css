@@ -492,10 +492,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
   background: linear-gradient(color-mix(in srgb, var(--state) 6%, transparent), transparent 70%);
 }
 .approval .btn.primary { background: var(--color-accent); color: var(--color-accent-ink); --weight-regular: var(--weight-regular-on-dark); }
-.approval .card-actions .btn:is(.primary, .deny) { padding: 0 14px; } /* Approve / Deny */
-/* Deny: a "no", not a delete, so it rests grey, leaving Approve the only colored button, and shows the notices' red tint on hover. */
-.btn.deny { background: var(--color-secondary); }
-@media (hover: hover) { .btn.deny:hover:not(:disabled) { background: var(--color-danger-soft); } }
+.approval .card-actions .btn:is(.primary, .secondary) { padding: 0 14px; } /* Approve / Deny */
 @media (hover: hover) { .approval .btn.primary:hover:not(:disabled) { background: var(--color-accent-hover); } }
 .card-label { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-accent); margin-bottom: 6px; }
 .approval .card-label { color: var(--state); }

@@ -188,7 +188,7 @@ function Approval({ a, id, onAnswer, onEdit, onToggle }) {
       <div class="card-actions" aria-live="polite">
         ${s === 'pending'
           ? html`<button key="yes" class="btn primary small swap" onClick=${() => answer('approve')}>Approve</button>
-                 <button key="no" class="btn deny small swap" onClick=${() => answer('deny')}>Deny</button>`
+                 <button key="no" class="btn secondary small swap" onClick=${() => answer('deny')}>Deny</button>`
           : s !== 'failed' && html`<p key=${s} class="card-done" data-state=${s}>${s === 'sending' ? html`<span class="spinner" aria-hidden="true"></span>${a.doing}…`
               : s === 'approved' ? html`<${Icon} name="check" size=${14} />${a.done}` : a.notDone}</p>`}
         ${a.canEdit && html`<button key="edit" class="btn small ghost push" onClick=${onEdit}><${Icon} name="pencil" size=${14} />Edit</button>`}

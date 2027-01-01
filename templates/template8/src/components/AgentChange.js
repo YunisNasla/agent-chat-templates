@@ -75,11 +75,12 @@ const Settings = ({ rows, was, now, changed }) => html`
 const Heads = () => html`<div class="setting-heads" aria-hidden="true"><span>Current</span><span>Updated</span></div>`;
 
 // The card's words, body and fold for an approval that carries a change: { agent: id, or null for a new one, to: the changed fields }.
-// Current follows the live agent until you answer; `before` is what it was then. created: the id an approved new agent got.
+// Current follows the live agent until you answer; `before` is what it was then.
 // edited: you changed the proposal, so the manager's summary may no longer be true and is written again here.
-export function agentChange({ change, before, state, created, edited, meta }, agents, defaultModel) {
-  const id = change.agent ?? created, live = agents.find((a) => a.id === id);
-  const canEdit = state !== 'denied' && (!id || (!!live && !live.deleted));
+export function agentChange({ change, before, state, edited, meta }, agents, defaultModel) {
+  const live = agents.find((a) => a.id === change.agent);
+  // Gone once you answer. A failed card keeps it: nothing was saved, and Edit is how you fix it.
+  const canEdit = state !== 'approved' && state !== 'denied' && (!change.agent || (!!live && !live.deleted));
   const summary = (text) => (edited ? cap([text, 'edited by you'].filter(Boolean).join(' · ')) : meta);
   const was = change.agent && fieldsOf(before ?? live ?? {});
   const now = proposed(was, change.to);

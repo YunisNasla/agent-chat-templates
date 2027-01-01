@@ -204,7 +204,8 @@ function App() {
         const gone = agent && (!live || live.deleted);
         const failed = gone ? 'This agent was deleted'
           : Object.values(problems(values, agents.filter((x) => !x.deleted && x.id !== agent)))[0];
-        patchMsg(key, id, 'approval', failed ? { state: 'failed', failed, closed: !!gone } : { state: 'approved', before, closed: true, created: store(values) });
+        if (!failed) store(values);
+        patchMsg(key, id, 'approval', failed ? { state: 'failed', failed, closed: !!gone } : { state: 'approved', before, closed: true });
         return;
       }
       patchMsg(key, id, 'approval', { state: 'sending' });
@@ -212,11 +213,10 @@ function App() {
       setTimeout(() => patchMsg(key, id, 'approval', { state: a.fails ? 'failed' : 'approved', closed: true }), 1600);
       if (inRun) resume(3400);
     },
-    // Edit on an agent's approval card: the proposal until it's approved, then the agent itself.
+    // Edit on an agent's approval card, until it's answered: opens the proposal.
     editChange(key, id) {
-      const { state, created, change: { agent, to } } = threads[key].find((m) => m.id === id).approval;
-      const live = agents.find((x) => x.id === (agent ?? created));
-      if (state === 'approved') return actions.edit(live);
+      const { change: { agent, to } } = threads[key].find((m) => m.id === id).approval;
+      const live = agents.find((x) => x.id === agent);
       const values = proposed(live, to);
       setSheet({ agent: live ? { ...live, ...values } : null, draft: values, proposal: { key, id } });
     },

@@ -102,10 +102,11 @@
     is('summary: an edited new agent uses its description', info({ edited: true, change: { agent: null, to: { ...full, description: 'Watches parts.' } } }).meta, 'Watches parts · edited by you');
     is('summary: an edited new agent without one', info({ edited: true, change: { agent: null, to: { name: 'A' } } }).meta, 'Edited by you');
     is('editing keeps only what differs', changedFields(agent, { ...agent, ...to, status: 'running', pinned: 9 }), { every: 120, notifyLevel: 'all' });
-    is('Edit: waiting, denied, deleted, new, created', [
+    is('Edit: waiting, denied, deleted, new; approved new, approved update, failed', [
       info({ change: { agent: 'x', to } }), info({ state: 'denied', change: { agent: 'x', to } }), info({ change: { agent: 'x', to } }, [{ ...agent, deleted: true }]),
-      info({ change: { agent: null, to } }), info({ state: 'approved', created: 'x', change: { agent: null, to } }), info({ state: 'approved', created: 'gone', change: { agent: null, to } }),
-    ].map((i) => i.canEdit), [true, false, false, true, true, false]);
+      info({ change: { agent: null, to } }), info({ state: 'approved', change: { agent: null, to } }), info({ state: 'approved', change: { agent: 'x', to } }),
+      info({ state: 'failed', change: { agent: null, to } }),
+    ].map((i) => i.canEdit), [true, false, false, true, false, false, true]);
 
     const failed = lines.filter((l) => l.startsWith('FAIL')).length;
     document.getElementById('out').textContent = `${failed ? `${failed} FAILED` : 'All passed'} (${lines.length} checks)\n\n${lines.join('\n')}`;

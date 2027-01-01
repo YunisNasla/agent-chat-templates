@@ -29,7 +29,7 @@
   --color-danger: #fb2c3e;                /* Grok Bot's red, the only red, both themes: text, icons, dots, buttons, and the tints mixed from it. */
   --color-danger-ink: #ffffff;
   --color-danger-hover: color-mix(in srgb, var(--color-danger) 88%, #000000);
-  --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);   /* notices, and Deny on hover */
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);   /* notices and failed runs */
   --color-text-success: #18785a;          /* AA-adjusted */
   --color-waiting: #ee8a00;               /* "Awaiting approval", words and dot alike: between system orange (#ff9500) and a warm amber (#d97706). */
   --color-paused: #8f8f8f;                /* solid: the dot sits over the avatar, so a see-through grey would pick up its colours */
