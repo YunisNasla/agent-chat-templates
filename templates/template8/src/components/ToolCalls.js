@@ -26,11 +26,12 @@ export function words(c) {
 
 // The line's words. failed is set apart because only it is red.
 export function lineOf(m) {
-  const { calls, live, stopped, took: ms } = m;
+  const { calls = [], live, stopped, took: ms } = m;
   if (live && !held(m)) {
     const now = calls.findLast((c) => c.state === 'running');
     return { text: now ? `${words(now)}…` : 'Thinking…' };
   }
+  if (!calls.length) return { text: stopped ? 'Stopped' : null }; // a run that made none: nothing to say once it's done, or while it waits on you
   const n = count(calls.length, 'tool call'), failed = calls.filter((c) => c.state === 'failed').length;
   return { text: stopped ? `Stopped after ${n}` : n, failed: failed ? `${failed} failed` : null, time: !live && !stopped && ms != null ? took(ms) : null };
 }
@@ -44,20 +45,22 @@ const iconOf = (source) => (M365.some((s) => s.id === source) ? 'cloud' : source
 const settle = (e) => e.target === e.currentTarget && e.currentTarget.dataset.open === 'true'
   && e.currentTarget.parentNode.scrollIntoView({ block: 'nearest', behavior: still() ? 'instant' : 'smooth' });
 
-// m: a message with calls: [{ id, name, source, state, doing, done, result, input, output, ms }] (data.js).
+// m: a message with calls: [{ id, name, source, state, doing, done, result, input, output, ms }] (data.js), or a run, which may have none yet.
+// While a run is on, this line is all the chat shows of it; its report comes when it ends.
 export function ToolCalls({ m }) {
   const [open, setOpen] = useState(false);
-  const { text, failed, time } = lineOf(m), id = 'calls-' + m.id;
+  const { text, failed, time } = lineOf(m), id = 'calls-' + m.id, { calls = [] } = m;
+  if (!text) return null;
   return html`
     <div class="tools">
-      <button class="btn small ghost" aria-expanded=${open} aria-controls=${id} onClick=${() => setOpen(!open)}>
+      <button class="btn small ghost" disabled=${!calls.length} aria-expanded=${calls.length ? open : null} aria-controls=${calls.length ? id : null} onClick=${() => setOpen(!open)}>
         ${m.live && !held(m) && html`<span class="spinner" aria-hidden="true"></span>`}
         <span class="tools-now" key=${text}>${text}${failed && html` · <span data-tone="danger">${failed}</span>`}${time && ` · ${time}`}</span>
-        <${Icon} name="chevron-down" size=${14} />
+        ${calls.length > 0 && html`<${Icon} name="chevron-down" size=${14} />`}
       </button>
-      <div class="draft" id=${id} data-open=${open} inert=${!open} onTransitionEnd=${settle}><div class="draft-inner">
-        <ul class="group" role="list" aria-label="Tool calls">${m.calls.map((c) => html`<${Step} key=${c.id} c=${c} id=${`${id}-${c.id}`} />`)}</ul>
-      </div></div>
+      ${calls.length > 0 && html`<div class="draft" id=${id} data-open=${open} inert=${!open} onTransitionEnd=${settle}><div class="draft-inner">
+        <ul class="group" role="list" aria-label="Tool calls">${calls.map((c) => html`<${Step} key=${c.id} c=${c} id=${`${id}-${c.id}`} />`)}</ul>
+      </div></div>`}
     </div>`;
 }
 

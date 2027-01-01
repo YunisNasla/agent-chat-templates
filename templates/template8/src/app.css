@@ -191,8 +191,8 @@ html[data-ready] .details .routine-sub {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
-/* The approval and run report labels, a run's sentence, the result, and the tool calls line, crossfade, both directions. */
-.thread[data-ready="true"] :is(.card-done, .approval .card-label, .report .card-label, .run-note, .tools-now) {
+/* The approval label, the result, and the tool calls line crossfade, both directions. */
+.thread[data-ready="true"] :is(.card-done, .approval .card-label, .tools-now) {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
@@ -436,6 +436,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .tools .btn.ghost { position: relative; height: 24px; }
 .tools .btn.ghost::before { content: ""; position: absolute; inset: -4px 0; } /* still 32px to click */
 .tools > .btn.ghost { max-width: 100%; padding-left: 13px; }
+.tools > .btn:disabled { opacity: 1; pointer-events: none; } /* no calls to open yet: plain words, not a faded button */
 .tools > .btn .spinner { margin-right: 2px; }
 .tools > .btn .tools-now { overflow: hidden; text-overflow: ellipsis; }
 .tools .btn > svg { flex: none; }
@@ -462,8 +463,8 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .manifest + .tool-none { margin-top: 6px; }
 .tools, .tool-step { scroll-margin: 78px 0 36px; } /* clear of the sticky header and the message box's fade */
 .thread[data-ready="true"] .tool-step { transition: opacity var(--duration-medium) var(--ease-out); @starting-style { opacity: 0; } }
-/* The answer landing under its calls arrives like a new message, and so does a run's report inside its card. --state: an approval card's own fade, which this would replace. */
-.thread[data-ready="true"] :is(.tools ~ :not(.report), .report:not([data-state="running"]) .report-body) {
+/* The answer landing under its calls arrives like a new message, and so does a run's report. --state: an approval card's own fade, which this would replace. */
+.thread[data-ready="true"] :is(.tools ~ *, .report) {
   transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out), --state var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; transform: translateY(8px); }
 }
@@ -540,7 +541,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .setting-list:has(> [data-changed]) { margin-inline: -8px; border-radius: var(--radius-lg); background: var(--color-changed); }
 .setting-list > [data-changed] { padding-inline: 8px; }
 .approval .setting-list > [data-changed]:first-child, .setting-list:has(> [data-changed]) + .draft .setting-list > :first-child { border-top: 0; } /* no line along the panel's rounded edges */
-/* Run report (RunReport.js): one card per run, from its start. The grey bar across its top tells it from every other card. Everything under the bar arrives together when the run ends. */
+/* Run report (RunReport.js): one card per run, once it ends. The grey bar across its top tells it from every other card. */
 .report { padding: 0; overflow-wrap: anywhere; }
 .report .card-top { align-items: center; padding: 10px var(--inset-card); border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-bottom: 0.5px solid var(--color-divider); background: var(--color-secondary); }
 .report-body { padding: 14px var(--inset-card) var(--inset-card); }
@@ -548,7 +549,6 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .report .card-label svg { flex: none; }
 .report h3 { font-size: 16px; line-height: 22px; } /* a step above the finding titles; 17 looked too large */
 .report-tally { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
-.report[data-state="waiting"] .card-label { color: var(--color-waiting); }
 .report[data-state="failed"] .card-label { color: var(--color-danger); }
 .report[data-state="failed"] .card-top { background: var(--color-danger-soft); }
 .report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
@@ -1457,7 +1457,7 @@ html[data-rail] {
   .draft { transition-property: opacity; }
   :is(.btn.ghost, .tool-row) svg { transition: none !important; }
   .btn:active:not(:disabled), .send:active:not(:disabled), .icon-btn:active, .composer-tool:active:not(:disabled) { transform: none; }
-  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ :not(.report), .report:not([data-state="running"]) .report-body) { @starting-style { opacity: 0; transform: none; } }
+  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ *, .report) { @starting-style { opacity: 0; transform: none; } }
   html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
   .sheet { @starting-style { opacity: 0; transform: none; } }
   .sheet[data-closing] { transform: none; }

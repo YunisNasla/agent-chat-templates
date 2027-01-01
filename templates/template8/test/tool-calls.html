@@ -39,6 +39,7 @@
     is('line: stopped', lineOf({ calls: [c('done'), c('stopped')], stopped: true }), { text: 'Stopped after 2 tool calls', failed: null, time: null });
     is('line: live', lineOf({ calls: [c('done'), c('running')], live: true }), { text: 'Searching Jira…' });
     is('line: live, between calls', lineOf({ calls: [c('done')], live: true }), { text: 'Thinking…' });
+    is('line: no calls', [{ live: true }, { live: true, calls: [] }, { stopped: true }, { took: 900 }, { live: true, approval: { title: 'Ask' } }].map((m) => lineOf(m).text), ['Thinking…', 'Thinking…', 'Stopped', null, null]);
     is('line: no time sent', lineOf({ calls: [c('done')] }).time, null);
     is('words: only a finished call is past tense', ['running', 'done', 'failed', 'stopped'].map((s) => words(c(s))), ['Searching Jira', 'Searched Jira', 'Searching Jira', 'Searching Jira']);
     const bare = { doing: undefined, done: undefined };
@@ -49,6 +50,8 @@
 
     // Drawn: closed at first, raw text only once opened, and never as HTML.
     const el = document.getElementById('line'), tick = () => new Promise((r) => setTimeout(r, 50));
+    render(html`<${ToolCalls} m=${{ id: 't', live: true }} />`, el);
+    is('no calls yet: nothing to open', [el.querySelector('.tools > .btn').disabled, el.querySelectorAll('.tools svg, .tools .draft').length], [true, 0]);
     render(html`<${ToolCalls} m=${{ id: 't', calls: [c('done', { input: '<img src=x>', output: 'y'.repeat(20001) })] }} />`, el);
     is('closed: no raw text yet', el.querySelectorAll('pre').length, 0);
     el.querySelector('.tools > .btn').click();

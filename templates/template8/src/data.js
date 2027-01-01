@@ -225,7 +225,7 @@ const RUNNING = { state: 'running', output: null };
 // Message text (Text.js): blank line = new paragraph, "- " = bullet, "1. " = numbered step, "# " = heading, **bold**, @Name = mention. Never HTML.
 // A message can carry the tool calls behind it: calls, took (ms, start to answer) and, while the agent still works, live. It gets its text when the work ends.
 // A message can also carry one extra: card (result rows), approval, or run.
-// run makes it a run report (RunReport.js), there from the run's start; its text is the report's one-line title:
+// run makes it a run: only the tool calls line while it's live or if it's stopped, then its report (RunReport.js). Its text is the report's one-line title:
 //   scheduled: true when the schedule started it. open: [{ level, title }], reported before and still open.
 //   findings: [{ level: 'urgent' | 'action' | 'info', title, changed, text, actions, sources: [{ label, url }] }], only what is new or changed.
 //   changed: reported before, and the agent noticed a change since. actions: what you need to do, a line each; none = "No action needed".

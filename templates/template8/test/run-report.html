@@ -25,8 +25,9 @@
     import { render } from 'preact';
     import { html } from 'htm/preact';
     import { waiting, headerStatus } from '../src/ui.js';
-    import { RunReport, runState, byLevel, isLink } from '../src/components/RunReport.js';
+    import { RunReport, byLevel, isLink } from '../src/components/RunReport.js';
     import { lineOf } from '../src/components/ToolCalls.js';
+    import { Conversation } from '../src/components/Conversation.js';
 
     const lines = [];
     const is = (what, got, want) => {
@@ -38,19 +39,26 @@
     const has = (sel) => !!el.querySelector(sel), label = () => el.querySelector('.card-label').textContent.trim();
 
     // The card
-    is('states', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map(runState), ['running', 'stopped', 'failed', 'done']);
-    is('labels', [{ live: true, run: { scheduled: true } }, { stopped: true }, { error: 'x' }, { run: { scheduled: true } }].map((m) => { draw(m); return label(); }),
-      ['Run in progress · Scheduled', 'Run stopped', 'Run failed', 'Run report · Scheduled']);
+    is('labels', [{ error: 'x' }, { run: { scheduled: true } }].map((m) => { draw(m); return label(); }), ['Run failed', 'Run report · Scheduled']);
     is('order: worst first, unknown last', byLevel([{ level: 'info' }, { level: 'odd' }, { level: 'action' }, { level: 'urgent' }]).map((f) => f.level), ['urgent', 'action', 'info', 'odd']);
     is('links: verified https only', ['https://a.example.com/1', 'http://a.example.com', 'javascript:alert(1)', '/file', undefined].map(isLink), [true, false, false, false, false]);
 
     const asked = (state) => ({ live: true, calls: [{ id: 1, state: 'done' }], took: 900, run: {}, approval: { title: 'Ask', state } });
-    is('approval in a run: waits, then goes on', [null, 'failed', 'sending', 'approved', 'denied'].map((s) => runState(asked(s))), ['waiting', 'running', 'running', 'running', 'running']);
-    draw(asked());
-    is('approval in a run: words', [label(), el.querySelector('.dot').dataset.status, el.querySelector('.run-note').textContent], ['Waiting for your approval', 'awaiting', 'The run continues once you answer below.']);
+    // In the chat: what a run's message shows, top to bottom.
+    const agent = { id: 'a', name: 'Brief', icon: 'roxie', tint: 'blue', status: 'running', sources: [] };
+    const parts = (m) => {
+      render(null, el);
+      render(html`<${Conversation} agent=${agent} agents=${[agent]} messages=${[{ id: 't', at: 0, from: 'a', run: {}, ...m }]} drafts=${{}} actions=${{}} />`, el);
+      return [...el.querySelectorAll('.msg > :not(.sr-only)')].map((x) => (x.matches('.tools') ? x.querySelector('.tools-now').textContent : x.classList[1]));
+    };
+    const one = [{ id: 1, name: 'x', state: 'done' }];
+    is('run on: the line alone', [parts({ live: true }), parts({ live: true, calls: [] }), parts({ live: true, calls: one })], [['Thinking…'], ['Thinking…'], ['Thinking…']]);
+    is('run stopped: the line alone', [parts({ stopped: true }), parts({ stopped: true, calls: one })], [['Stopped'], ['Stopped after 1 tool call']]);
+    is('run waiting: the line and the approval', [parts(asked()), parts({ ...asked(), calls: undefined })], [['1 tool call', 'approval'], ['approval']]);
+    is('run over: its report, under the approval', [parts({ text: 'T' }), parts({ text: 'T', error: 'x', calls: one }), parts({ ...asked('approved'), live: false, text: 'T' })],
+      [['report'], ['1 tool call', 'report'], ['1 tool call · 0.9s', 'approval', 'report']]);
     is('approval in a run: tool line rests, then works', [lineOf(asked()).text, lineOf(asked('approved')).text], ['1 tool call', 'Thinking…']);
     is('approval in a run: header agrees', [null, 'failed', 'approved'].map((s) => headerStatus({ status: 'running' }, [asked(s)]).state), ['awaiting', 'running', 'running']);
-    is('approval from before: this run is not waiting', [{ approval: { title: 'Old' } }, { live: true, run: {} }].map(runState), ['done', 'running']);
 
     draw({ run: { findings: [{ level: 'odd', title: 'A', text: '<img src=x>', sources: [{ label: 'Good', url: 'https://a.example.com/1' }, { label: 'Bad', url: 'javascript:alert(1)' }, { label: 'Plain' }] }, { level: 'urgent', title: 'B', changed: true, actions: ['Do it'] }] } });
     is('findings: title and level', [...el.querySelectorAll('.finding-head')].map((f) => f.textContent.trim()), ['UrgentBChanged', 'InfoA']);
@@ -69,7 +77,6 @@
     is('summary: none for one finding', has('.report-tally'), false);
     draw({ run: { findings: [{ level: 'info', title: 'A' }, { level: 'action', title: 'B' }, { level: 'action', title: 'C' }], open: [{ level: 'urgent', title: 'D' }] } });
     is('summary: counts new findings only', tally(), ['2 Action needed', '1 Info']);
-    is('bar: a dot while the run is on, else the icon', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map((m) => { draw(m); return [has('.card-label .dot'), has('.card-label svg')]; }), [[true, false], [false, true], [false, true], [false, true]]);
     draw({ error: 'File is open', actions: ['Close it'], run: { open: [{ level: 'info', title: 'C' }] } });
     is('failed: reason, no "nothing new", no button', [el.textContent.includes('File is open'), el.textContent.includes('Nothing new'), has('button')], [true, false, false]);
     const steps = () => [...el.querySelectorAll('.finding-actions li')].map((l) => l.textContent.trim());

@@ -153,9 +153,8 @@ function Message({ m, first, sender, named, thread, agent, agents, defaultModel,
     <li class="msg" data-id=${m.id} data-first=${first}>
       ${named && first ? html`<p class="msg-who">${sender.icon ? html`<${Avatar} agent=${sender} size=${24} />` : html`<${PersonAvatar} person=${sender} size=${24} />`}${sender.name}<span class="sr-only">, ${clock(m.at)}</span></p>`
         : html`<span class="sr-only">${sender.name}, ${clock(m.at)}</span>`}
-      ${m.calls && html`<${ToolCalls} m=${m} />`}
-      ${m.run ? html`<${RunReport} m=${m} />`
-        : m.text && html`<${Text} text=${m.text} />`}
+      ${(m.calls || m.run) && html`<${ToolCalls} m=${m} />`}
+      ${!m.run && m.text && html`<${Text} text=${m.text} />`}
       ${m.card && html`
         <section class="result-card" aria-label=${m.card.title}>
           <h3>${m.card.title}</h3>
@@ -163,6 +162,7 @@ function Message({ m, first, sender, named, thread, agent, agents, defaultModel,
         </section>`}
       ${m.approval && html`<${Approval} a=${m.approval.change ? { ...m.approval, ...agentChange(m.approval, agents, defaultModel) } : m.approval} id=${'approval-' + m.id} onAnswer=${(choice) => actions.approve(thread, m.id, choice)}
         onEdit=${() => actions.editChange(thread, m.id)} onToggle=${() => actions.toggleCard(thread, m.id)} />`}
+      ${m.run && !m.live && !m.stopped && html`<${RunReport} m=${m} />`}
     </li>`;
 }
 

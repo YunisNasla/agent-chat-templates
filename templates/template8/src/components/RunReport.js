@@ -1,8 +1,5 @@
 import { html } from 'htm/preact';
-import { Icon, StatusDot, LEVELS, levelOf, held, clock } from '../ui.js';
-
-const LABEL = { running: 'Run in progress', waiting: 'Waiting for your approval', stopped: 'Run stopped', failed: 'Run failed', done: 'Run report' };
-export const runState = (m) => (held(m) ? 'waiting' : m.live ? 'running' : m.stopped ? 'stopped' : m.error ? 'failed' : 'done');
+import { Icon, LEVELS, levelOf, clock } from '../ui.js';
 
 const ORDER = Object.keys(LEVELS); // worst first
 export const byLevel = (list = []) => list.toSorted((a, b) => ORDER.indexOf(levelOf(a)) - ORDER.indexOf(levelOf(b)));
@@ -42,34 +39,30 @@ function Tally({ findings }) {
   })}</ul>`;
 }
 
-// What a run came to, in one card that is there from its start. m: a message with run (data.js); its text is the report's title.
+// What a finished or failed run came to. Until then, and if it's stopped, the tool calls line stands for it (ToolCalls.js). m: a message with run (data.js); its text is the report's title.
 export function RunReport({ m }) {
-  const state = runState(m), label = LABEL[state] + (m.run.scheduled ? ' · Scheduled' : '');
-  const dot = { running: 'running', waiting: 'awaiting' }[state]; // only while the run is on
+  const label = (m.error ? 'Run failed' : 'Run report') + (m.run.scheduled ? ' · Scheduled' : '');
   const findings = byLevel(m.run.findings), open = byLevel(m.run.open);
   return html`
-    <section class="result-card report" data-state=${state} aria-label=${m.text ? `${label}: ${m.text}` : label}>
+    <section class="result-card report" data-state=${m.error ? 'failed' : 'done'} aria-label=${`${label}: ${m.text}`}>
       <div class="card-top">
-        <div aria-live="polite"><p class="card-label" key=${label}>${dot ? html`<${StatusDot} status=${dot} />` : html`<${Icon} name="file-text" />`}${label}</p></div>
-        <time>${dot && 'Started '}${clock(m.at)}</time>
+        <p class="card-label"><${Icon} name="file-text" />${label}</p>
+        <time>${clock(m.at)}</time>
       </div>
-      <div class="report-body" key=${dot ? 'on' : state}>
-        ${dot ? html`<p class="run-note muted" key=${state}>${state === 'waiting' ? 'The run continues once you answer below.' : 'The report shows here when it\'s done.'}</p>`
-          : state === 'stopped' ? html`<p class="muted">Stopped before it finished, so there's no report.</p>`
-          : html`
-            <h3>${m.text}</h3>
-            <${Tally} findings=${findings} />
-            ${state === 'failed' && html`<p role="alert">${m.error}</p>${m.actions?.length > 0 && html`<${Actions} list=${m.actions} />`}`}
-            ${findings.length > 0 ? html`<ul role="list">${findings.map((f) => html`<${Finding} f=${f} />`)}</ul>`
-              : state === 'done' && html`<p class="card-done"><${Icon} name="check" size=${14} />Nothing new to report</p>`}
-            ${open.length > 0 && html`
-              <div class="still-open">
-                <h4>Still open <span>(reported before)</span></h4>
-                <ul role="list">${open.map((o) => {
-                  const level = LEVELS[levelOf(o)];
-                  return html`<li><span data-tone=${level.tone} title=${level.label}><${Icon} name=${level.icon} /><span class="sr-only">${level.label}: </span></span>${o.title}</li>`;
-                })}</ul>
-              </div>`}`}
+      <div class="report-body">
+        <h3>${m.text}</h3>
+        <${Tally} findings=${findings} />
+        ${m.error && html`<p role="alert">${m.error}</p>${m.actions?.length > 0 && html`<${Actions} list=${m.actions} />`}`}
+        ${findings.length > 0 ? html`<ul role="list">${findings.map((f) => html`<${Finding} f=${f} />`)}</ul>`
+          : !m.error && html`<p class="card-done"><${Icon} name="check" size=${14} />Nothing new to report</p>`}
+        ${open.length > 0 && html`
+          <div class="still-open">
+            <h4>Still open <span>(reported before)</span></h4>
+            <ul role="list">${open.map((o) => {
+              const level = LEVELS[levelOf(o)];
+              return html`<li><span data-tone=${level.tone} title=${level.label}><${Icon} name=${level.icon} /><span class="sr-only">${level.label}: </span></span>${o.title}</li>`;
+            })}</ul>
+          </div>`}
       </div>
     </section>`;
 }
