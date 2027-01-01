@@ -546,8 +546,8 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .report-tally { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .report[data-state="waiting"] .card-label { color: var(--color-waiting); }
 .report[data-state="failed"] .card-label { color: var(--color-danger); }
+.report[data-state="failed"] .card-top { background: var(--color-danger-soft); }
 .report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
-.report .notice { margin-top: 8px; }
 .report .finding, .still-open { padding-top: 12px; margin-top: 12px; border-top: 0.5px solid var(--color-divider); }
 .report h4 { font-size: inherit; font-weight: var(--weight-semibold); }
 .finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
@@ -556,7 +556,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .finding-level, .finding-changed { font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 .finding-changed { padding: 0 7px; border-radius: var(--radius-full); background: var(--color-secondary); } /* grey: blue is the level beside it */
 .finding-actions li > span { color: var(--color-text-secondary); }
-.finding > * + * { margin-top: 4px; }
+.finding > * + *, .report-body > .finding-actions { margin-top: 4px; }
 .finding-sources { font-size: var(--text-caption); color: var(--color-text-secondary); }
 .finding-sources a { color: var(--color-text-accent); text-decoration: none; text-underline-offset: 2px; }
 .finding-sources a svg { margin-left: 3px; vertical-align: -1px; }

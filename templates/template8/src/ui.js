@@ -132,11 +132,11 @@ export const levelOf = ({ level }) => (Object.hasOwn(LEVELS, level) ? level : 'i
 // What one approval is waiting on or came to: awaiting, sending, approved, denied, failed, stopped (with its run), or null for any other message.
 const approvalState = (m) => (m.approval ? m.approval.state ?? 'awaiting' : null);
 
-// A run stopped partway on its own approval, until you answer it or its action works. An approval on any other message holds nothing up.
-export const held = (m) => !!m.live && ['awaiting', 'failed'].includes(approvalState(m));
+// A run stopped partway on its own approval, until you answer it. An approval on any other message holds nothing up.
+export const held = (m) => !!m.live && approvalState(m) === 'awaiting';
 
 // Everything waiting on you, newest first: Activity's rows and the sidebar's counts. Worked out from the chats, so it follows your answers.
-// An approval stays until you answer it, and comes back if its action fails. A failed run stays until the agent runs again.
+// An approval stays until you answer it. A failed run stays until the agent runs again.
 // A report's findings stay until you open the agent's chat (unseen, cleared in main.js). Only Urgent and Action needed get a tag.
 // shortcut: agents' own chats only; add the room threads once agents ask for approval in rooms.
 export function waiting(agents, threads) {
@@ -146,7 +146,6 @@ export function waiting(agents, threads) {
       const row = (title, tag, tone) => [{ id: m.id, agent: a.id, at: m.at, title, tag, tone }];
       const state = approvalState(m);
       if (state === 'awaiting') return row(m.approval.title, 'Awaiting approval', 'waiting');
-      if (state === 'failed') return row(m.approval.title, 'Failed', 'danger');
       if (m.error) return m === lastRun ? row(m.text, 'Run failed', 'danger') : [];
       if (!m.unseen || !m.run?.findings?.length) return [];
       const worst = LEVELS[Object.keys(LEVELS).find((l) => m.run.findings.some((f) => levelOf(f) === l))];
@@ -156,11 +155,11 @@ export function waiting(agents, threads) {
 }
 
 // A chat's state, worst first: awaiting, running, failed, paused or ready. An approval waiting on you outranks everything; one still being carried out is running.
-// A failed report only records a past run; a.status says how the last one went.
+// A failed report only records a past run; a.status says how the last one went. A failed approval counts until something newer is said: nothing else would clear it.
 function chatState(a, msgs = []) {
   if (msgs.some((m) => approvalState(m) === 'awaiting' || held(m))) return 'awaiting';
   if (a.status === 'running' || msgs.some((m) => approvalState(m) === 'sending')) return 'running';
-  if (a.status === 'failed' || msgs.some((m) => m.approval?.state === 'failed')) return 'failed';
+  if (a.status === 'failed' || approvalState(msgs.findLast((m) => m.from) ?? {}) === 'failed') return 'failed';
   return a.status === 'paused' ? 'paused' : 'ready';
 }
 

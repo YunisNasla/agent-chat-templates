@@ -154,7 +154,7 @@ function Message({ m, first, sender, named, thread, agent, agents, defaultModel,
       ${named && first ? html`<p class="msg-who">${sender.icon ? html`<${Avatar} agent=${sender} size=${24} />` : html`<${PersonAvatar} person=${sender} size=${24} />`}${sender.name}<span class="sr-only">, ${clock(m.at)}</span></p>`
         : html`<span class="sr-only">${sender.name}, ${clock(m.at)}</span>`}
       ${m.calls && html`<${ToolCalls} m=${m} />`}
-      ${m.run ? html`<${RunReport} m=${m} onRunAgain=${agent && agent.status !== 'running' ? () => actions.runNow(agent.id) : null} />`
+      ${m.run ? html`<${RunReport} m=${m} />`
         : m.text && html`<${Text} text=${m.text} />`}
       ${m.card && html`
         <section class="result-card" aria-label=${m.card.title}>
@@ -186,10 +186,10 @@ function Approval({ a, id, onAnswer, onEdit, onToggle }) {
       ${a.body}
       ${fold && html`<div class="draft" id=${id} data-open=${open} inert=${!open}><div class="draft-inner">${fold}</div></div>`}
       <div class="card-actions" aria-live="polite">
-        ${s === 'pending' || s === 'failed'
-          ? html`<button key="yes" class="btn primary small swap" onClick=${() => answer('approve')}>${s === 'failed' ? 'Try again' : 'Approve'}</button>
+        ${s === 'pending'
+          ? html`<button key="yes" class="btn primary small swap" onClick=${() => answer('approve')}>Approve</button>
                  <button key="no" class="btn deny small swap" onClick=${() => answer('deny')}>Deny</button>`
-          : html`<p key=${s} class="card-done" data-state=${s}>${s === 'sending' ? html`<span class="spinner" aria-hidden="true"></span>${a.doing}…`
+          : s !== 'failed' && html`<p key=${s} class="card-done" data-state=${s}>${s === 'sending' ? html`<span class="spinner" aria-hidden="true"></span>${a.doing}…`
               : s === 'approved' ? html`<${Icon} name="check" size=${14} />${a.done}` : a.notDone}</p>`}
         ${a.canEdit && html`<button key="edit" class="btn small ghost push" onClick=${onEdit}><${Icon} name="pencil" size=${14} />Edit</button>`}
         ${fold && html`<button key="fold" class="btn small ghost ${a.canEdit ? '' : 'push'}" aria-expanded=${open} aria-controls=${id} onClick=${() => setOpen(!open)}>${a.foldLabel ?? 'Preview'}<${Icon} name="chevron-down" size=${14} /></button>`}

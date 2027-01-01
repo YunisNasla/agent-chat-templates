@@ -34,7 +34,7 @@
       lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
     };
     const el = document.getElementById('card');
-    const draw = (m, again) => { render(null, el); render(html`<${RunReport} m=${{ id: 't', at: 0, text: 'Title', run: {}, ...m }} onRunAgain=${again} />`, el); return el; };
+    const draw = (m) => { render(null, el); render(html`<${RunReport} m=${{ id: 't', at: 0, text: 'Title', run: {}, ...m }} />`, el); return el; };
     const has = (sel) => !!el.querySelector(sel), label = () => el.querySelector('.card-label').textContent.trim();
 
     // The card
@@ -45,11 +45,11 @@
     is('links: verified https only', ['https://a.example.com/1', 'http://a.example.com', 'javascript:alert(1)', '/file', undefined].map(isLink), [true, false, false, false, false]);
 
     const asked = (state) => ({ live: true, calls: [{ id: 1, state: 'done' }], took: 900, run: {}, approval: { title: 'Ask', state } });
-    is('approval in a run: waits, then goes on', [null, 'failed', 'sending', 'approved', 'denied'].map((s) => runState(asked(s))), ['waiting', 'waiting', 'running', 'running', 'running']);
+    is('approval in a run: waits, then goes on', [null, 'failed', 'sending', 'approved', 'denied'].map((s) => runState(asked(s))), ['waiting', 'running', 'running', 'running', 'running']);
     draw(asked());
     is('approval in a run: words', [label(), el.querySelector('.dot').dataset.status, el.querySelector('.run-note').textContent], ['Waiting for your approval', 'awaiting', 'The run continues once you answer below.']);
     is('approval in a run: tool line rests, then works', [lineOf(asked()).text, lineOf(asked('approved')).text], ['1 tool call', 'Thinking…']);
-    is('approval in a run: header agrees', [null, 'failed', 'approved'].map((s) => headerStatus({ status: 'running' }, [asked(s)]).state), ['awaiting', 'awaiting', 'running']);
+    is('approval in a run: header agrees', [null, 'failed', 'approved'].map((s) => headerStatus({ status: 'running' }, [asked(s)]).state), ['awaiting', 'running', 'running']);
     is('approval from before: this run is not waiting', [{ approval: { title: 'Old' } }, { live: true, run: {} }].map(runState), ['done', 'running']);
 
     draw({ run: { findings: [{ level: 'odd', title: 'A', text: '<img src=x>', sources: [{ label: 'Good', url: 'https://a.example.com/1' }, { label: 'Bad', url: 'javascript:alert(1)' }, { label: 'Plain' }] }, { level: 'urgent', title: 'B', changed: true, actions: ['Do it'] }] } });
@@ -70,17 +70,20 @@
     draw({ run: { findings: [{ level: 'info', title: 'A' }, { level: 'action', title: 'B' }, { level: 'action', title: 'C' }], open: [{ level: 'urgent', title: 'D' }] } });
     is('summary: counts new findings only', tally(), ['2 Action needed', '1 Info']);
     is('bar: a dot while the run is on, else the icon', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map((m) => { draw(m); return [has('.card-label .dot'), has('.card-label svg')]; }), [[true, false], [false, true], [false, true], [false, true]]);
-    draw({ error: 'File is open', run: { open: [{ level: 'info', title: 'C' }] } }, () => {});
-    is('failed: reason, Run again, no "nothing new"', [has('.notice button'), el.textContent.includes('File is open'), el.textContent.includes('Nothing new')], [true, true, false]);
+    draw({ error: 'File is open', actions: ['Close it'], run: { open: [{ level: 'info', title: 'C' }] } });
+    is('failed: reason, no "nothing new", no button', [el.textContent.includes('File is open'), el.textContent.includes('Nothing new'), has('button')], [true, false, false]);
+    const steps = () => [...el.querySelectorAll('.finding-actions li')].map((l) => l.textContent.trim());
+    is('failed: what to do', steps(), ['Close it']);
     draw({ error: 'x' });
-    is('failed, while running again', has('button'), false);
+    is('failed: nothing to do', steps(), []);
 
     // What waits in Activity
     const a = { id: 'a' }, list = (...msgs) => waiting([a], { a: msgs.map((m, i) => ({ id: i, at: i, text: 'T' + i, ...m })) }).map((r) => [r.title, r.tag]);
     const ask = (state) => ({ approval: { title: 'Ask', state } }), found = (level, unseen) => ({ unseen, run: { findings: [{ level, title: 'x' }] } });
-    is('approval: waits until answered', [null, 'sending', 'approved', 'denied'].map((s) => list(ask(s)).length), [1, 0, 0, 0]);
+    is('approval: waits until answered', [null, 'sending', 'approved', 'denied', 'failed'].map((s) => list(ask(s)).length), [1, 0, 0, 0, 0]);
     is('approval in a run: one row, none once stopped', [list(asked()), list({ ...asked('stopped'), live: false, stopped: true })], [[['Ask', 'Awaiting approval']], []]);
-    is('approval: back when its action fails', list(ask('failed')), [['Ask', 'Failed']]);
+    const said = (...msgs) => headerStatus({ status: 'idle' }, msgs).state, failedAsk = { from: 'a', ...ask('failed') };
+    is('failed approval: shown until something newer is said', [said(failedAsk), said(failedAsk, { event: 'paused' }), said(failedAsk, { from: 'me' })], ['failed', 'failed', 'ready']);
     is('failed run: until the next run', [list({ error: 'x', run: {} }), list({ error: 'x', run: {} }, { text: 'chat' }), list({ error: 'x', run: {} }, { live: true, run: {} })], [[['T0', 'Run failed']], [['T0', 'Run failed']], []]);
     is('findings: until seen', [list(found('urgent', true)), list(found('action', true)), list(found('info', true)), list(found('urgent', false))], [[['T0', 'Urgent']], [['T0', 'Action needed']], [['T0', undefined]], []]);
     is('Action needed and Awaiting approval differ in color', waiting([a], { a: [{ id: 1, at: 1, ...ask() }, { id: 2, at: 2, ...found('action', true) }] }).map((r) => r.tone), ['action', 'waiting']);

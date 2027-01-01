@@ -15,6 +15,9 @@ function Source({ label, url }) {
   return html`<a href=${url} target="_blank" rel="noreferrer" title=${url}>${label}<${Icon} name="external-link" size=${12} /><span class="sr-only"> (opens in your browser)</span></a>`;
 }
 
+// What you need to do, a line each.
+const Actions = ({ list }) => html`<ul class="finding-actions" role="list">${list.map((a) => html`<li><span><${Icon} name="arrow-right" size=${14} /></span>${a}</li>`)}</ul>`;
+
 function Finding({ f }) {
   const { label, icon, tone } = LEVELS[levelOf(f)];
   return html`
@@ -25,7 +28,7 @@ function Finding({ f }) {
         ${f.changed && html`<span class="finding-changed" title="Reported before. The agent noticed a change since then.">Changed</span>`}
       </div>
       ${f.text && html`<p>${f.text}</p>`}
-      ${f.actions?.length ? html`<ul class="finding-actions" role="list">${f.actions.map((a) => html`<li><span><${Icon} name="arrow-right" size=${14} /></span>${a}</li>`)}</ul>` : html`<p class="muted">No action needed</p>`}
+      ${f.actions?.length ? html`<${Actions} list=${f.actions} />` : html`<p class="muted">No action needed</p>`}
       ${f.sources?.length > 0 && html`<p class="finding-sources">Sources: ${f.sources.map((s, i) => html`${i > 0 && ', '}<${Source} ...${s} />`)}</p>`}
     </li>`;
 }
@@ -40,8 +43,7 @@ function Tally({ findings }) {
 }
 
 // What a run came to, in one card that is there from its start. m: a message with run (data.js); its text is the report's title.
-// onRunAgain: for a failed run; left out while the agent is running.
-export function RunReport({ m, onRunAgain }) {
+export function RunReport({ m }) {
   const state = runState(m), label = LABEL[state] + (m.run.scheduled ? ' · Scheduled' : '');
   const dot = { running: 'running', waiting: 'awaiting' }[state]; // only while the run is on
   const findings = byLevel(m.run.findings), open = byLevel(m.run.open);
@@ -57,8 +59,7 @@ export function RunReport({ m, onRunAgain }) {
           : html`
             <h3>${m.text}</h3>
             <${Tally} findings=${findings} />
-            ${state === 'failed' && html`<div class="notice" role="alert"><${Icon} name="circle-alert" /><p>${m.error}</p>
-              ${onRunAgain && html`<button class="btn secondary small" onClick=${onRunAgain}>Run again</button>`}</div>`}
+            ${state === 'failed' && html`<p role="alert">${m.error}</p>${m.actions?.length > 0 && html`<${Actions} list=${m.actions} />`}`}
             ${findings.length > 0 ? html`<ul role="list">${findings.map((f) => html`<${Finding} f=${f} />`)}</ul>`
               : state === 'done' && html`<p class="card-done"><${Icon} name="check" size=${14} />Nothing new to report</p>`}
             ${open.length > 0 && html`

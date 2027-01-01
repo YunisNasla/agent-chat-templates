@@ -231,7 +231,7 @@ const RUNNING = { state: 'running', output: null };
 //   changed: reported before, and the agent noticed a change since. actions: what you need to do, a line each; none = "No action needed".
 //   url: only on a source the service has verified; it opens in the browser. The rest show as plain text.
 // With live and an approval on the same message, the run waits for your answer, then goes on to its report (held in ui.js).
-// On the message itself: error, the reason a run failed; unseen: true when findings arrive while the agent's chat isn't open.
+// On the message itself: error, the reason a run failed, and actions, what you need to do about it (a line each, may be left out); unseen: true when findings arrive while the agent's chat isn't open.
 // The manager's approvals carry change: { agent: its id, or null for a new one, to: only the changed fields, named as in AgentSheet.js }.
 // Their title and rows come from it (AgentChange.js), so the card can't differ from what Approve does.
 export const threads = {
@@ -272,8 +272,8 @@ export const threads = {
         { level: 'info', title: 'Closed 6 stale tickets in SAT-BUS', text: '190, 194 and 201 were marked done in comments. 205, 207 and 209 were duplicates of SAT-BUS-188.' },
       ] } },
     { id: 'jira-3', from: 'jira', at: ago(1, 16, 3), text: 'I can close the first and unblock the second.',
-      // failsOnce: the demo's first try fails, so the failed state can be seen; Try again succeeds.
-      approval: { title: 'Close SAT-BUS-212, unblock GND-OPS-88', meta: '2 tickets in Jira · watchers get an email', state: null, failsOnce: true,
+      // fails: approving it fails in the demo, so the failed state can be seen.
+      approval: { title: 'Close SAT-BUS-212, unblock GND-OPS-88', meta: '2 tickets in Jira · watchers get an email', state: null, fails: true,
         doing: 'Updating', done: 'Updated', notDone: 'No changes made', failed: 'Couldn\'t update. Jira didn\'t respond.', denyReply: 'OK, I\'ll leave both as they are.',
         preview: { rows: [['SAT-BUS-212', 'Close as Won\'t do'], ['GND-OPS-88', 'Move from Blocked to To do']] } } },
   ],
@@ -292,7 +292,7 @@ export const threads = {
     { id: 'teams-2', event: 'paused', at: ago(4, 14, 10) },
   ],
   contracts: [
-    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), text: 'Couldn\'t open Vendor 7 MSA.pdf', error: 'Another program has the file open. Close it, then run again.', run: { scheduled: true }, took: 6300,
+    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), text: 'Couldn\'t open Vendor 7 MSA.pdf', error: 'Another program has the file open.', actions: ['Close Vendor 7 MSA.pdf so the next run can read it'], run: { scheduled: true }, took: 6300,
       calls: upTo(calls.contracts, 2, { state: 'failed', ms: 5100, output: 'PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: \'C:\\Users\\riley\\Documents\\Contracts\\Vendor 7 MSA.pdf\'' }) },
   ],
   timesheet: [

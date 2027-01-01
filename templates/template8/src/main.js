@@ -200,15 +200,16 @@ function App() {
       if (a.change) { // saved here and now, so there is nothing to wait for
         const { agent, to } = a.change;
         const values = { ...proposed(live, to), id: agent };
-        const failed = agent && (!live || live.deleted) ? 'This agent was deleted'
+        const gone = agent && (!live || live.deleted);
+        const failed = gone ? 'This agent was deleted'
           : Object.values(problems(values, agents.filter((x) => !x.deleted && x.id !== agent)))[0];
-        patchMsg(key, id, 'approval', failed ? { state: 'failed', failed } : { state: 'approved', before, closed: true, created: store(values) });
+        patchMsg(key, id, 'approval', failed ? { state: 'failed', failed, closed: !!gone } : { state: 'approved', before, closed: true, created: store(values) });
         return;
       }
       patchMsg(key, id, 'approval', { state: 'sending' });
       // Not later(): Stop cancels the agent's timers, and that must not leave the card stuck on "Sending…".
-      setTimeout(() => patchMsg(key, id, 'approval', a.failsOnce ? { state: 'failed', failsOnce: false } : { state: 'approved', closed: true }), 1600);
-      if (inRun && !a.failsOnce) resume(3400);
+      setTimeout(() => patchMsg(key, id, 'approval', { state: a.fails ? 'failed' : 'approved', closed: true }), 1600);
+      if (inRun) resume(3400);
     },
     // Edit on an agent's approval card: the proposal until it's approved, then the agent itself.
     editChange(key, id) {
