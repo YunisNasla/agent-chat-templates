@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Space Agents</title>
+  <link rel="icon" type="image/svg+xml" href="logo/logo-16.svg" />
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    iframe { display: block; border: 0; zoom: var(--scale); width: calc(100vw / var(--scale)); height: calc(100vh / var(--scale)); }
+  </style>
+</head>
+<body>
+  <script type="module">
+    // Windows only (index.html comes here): shows the app in a scaled frame, because a page can't set the browser's zoom. To the
+    // app inside it is ordinary zoom, so its breakpoints, menus and text-weight.js need to know nothing about it.
+    import { frameScale } from './src/frame-scale.js';
+
+    const fit = () => document.documentElement.style.setProperty('--scale', frameScale(devicePixelRatio, outerWidth, innerWidth));
+    // The scaling can change without the page's size changing, when a window moves to another monitor, and the other way round.
+    const follow = () => {
+      fit();
+      matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', follow, { once: true });
+    };
+    follow();
+    addEventListener('resize', fit);
+
+    const frame = document.createElement('iframe');
+    frame.title = 'Space Agents';
+    frame.src = 'index.html' + location.search;
+    frame.onload = () => frame.focus(); // keys go to the page in focus, and the shortcuts live in the app
+    addEventListener('focus', () => frame.focus());
+    document.body.append(frame);
+  </script>
+</body>
+</html>

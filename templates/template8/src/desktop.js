@@ -1,6 +1,7 @@
 // The desktop window's Python side (desktop.py): real folder paths and the log file. In a browser it falls back to previews.
-// pywebview adds window.pywebview.api after the page loads, so look it up on each call.
-const api = () => (window.pywebview?.api?.log_error ? window.pywebview.api : null);
+// pywebview adds window.pywebview.api after the page loads, so look it up on each call. It adds it to the outer page, which on
+// Windows is frame.html; anywhere else top is this page.
+const api = () => (top.pywebview?.api?.log_error ? top.pywebview.api : null);
 
 export const canPickFolder = () => !!api() || 'showDirectoryPicker' in window; // Chrome and Edge
 
@@ -72,7 +73,7 @@ function describe(error) {
 
 const held = []; // errors from before the bridge arrived; a browser never sends them, so keep only the first 50
 const send = (text) => { api().log_error(text).catch(() => {}); };
-window.addEventListener('pywebviewready', () => held.splice(0).forEach(send));
+top.addEventListener('pywebviewready', () => held.splice(0).forEach(send));
 
 // Writes to the desktop app's log file, and to the console. Never throws.
 export function logError(error, where) {

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Frame checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>
+    body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; }
+    iframe { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; visibility: hidden; }
+  </style>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <script type="module">
+    // Checks the scaled frame the app runs in on Windows (frame.html). Serve the template and open this page; it prints pass or
+    // fail, then what it found on this screen.
+    import { frameScale } from '../src/frame-scale.js';
+
+    const lines = [];
+    const is = (what, got, want) => lines.push(`${got === want ? 'pass' : 'FAIL'}  ${what}${got === want ? '' : `: got ${got}, want ${want}`}`);
+    try {
+      for (const [scaling, want] of [[1, 1], [1.25, 0.8], [1.5, 0.8], [1.75, 0.8], [2, 0.8], [3, 0.8]]) {
+        is(`Windows at ${scaling * 100}%: the app at ${want * 100}%`, frameScale(scaling, 1536, 1536), want);
+      }
+      // The browser's own zoom multiplies the pixel ratio and narrows the page by as much.
+      for (const zoom of [0.5, 0.8, 1.25, 1.5, 2]) {
+        is(`browser zoom ${zoom * 100}% at 100% scaling changes nothing`, frameScale(zoom, 1920, 1920 / zoom), 1);
+        is(`browser zoom ${zoom * 100}% at 125% scaling changes nothing`, frameScale(1.25 * zoom, 1536, 1536 / zoom), 0.8);
+      }
+      is('window borders and a 48px side bar at 125%', frameScale(1.25, 1000, 1000 - 16 - 48), 0.8);
+      is('a browser that gives no window size', frameScale(1.25, 0, 1536), 0.8);
+
+      const outer = document.createElement('iframe');
+      outer.src = `../frame.html?t=${Date.now()}`;
+      await new Promise((done) => { outer.onload = done; document.body.append(outer); });
+      const inner = outer.contentDocument.querySelector('iframe'), app = inner.contentWindow;
+      for (let i = 0; i < 100 && !app.document.querySelector('.app'); i++) await new Promise((r) => setTimeout(r, 50));
+      const scale = frameScale(devicePixelRatio, outerWidth, outer.contentWindow.innerWidth), box = inner.getBoundingClientRect();
+      is('the app is drawn in the frame', !!app.document.querySelector('.app'), true);
+      is('the frame fills the window', Math.abs(box.width - outer.clientWidth) < 2 && Math.abs(box.height - outer.clientHeight) < 2, true);
+      is('the app sees the scaled size', Math.abs(app.innerWidth * scale - outer.clientWidth) < 2 && Math.abs(app.devicePixelRatio - devicePixelRatio * scale) < 0.01, true);
+      is('what follows the ? is passed on', app.location.search, new URL(outer.src).search);
+      lines.push('', `This screen: pixel ratio ${devicePixelRatio}, window ${outerWidth}, page ${innerWidth}. The app is at ${scale * 100}% and sees ${app.innerWidth} × ${app.innerHeight} at ${Math.round(app.devicePixelRatio * 100)}%.`,
+        /Windows/.test(navigator.userAgent) ? '' : 'Not Windows, so the app itself opens without the frame.');
+    } catch (err) { lines.push(`FAIL  ${err.stack ?? err}`); }
+    document.getElementById('out').textContent = lines.join('\n');
+  </script>
+</body>
+</html>

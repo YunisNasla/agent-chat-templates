@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Space Agents</title>
   <script>
+    // Windows draws the app in a scaled frame: see frame.html. Before anything else, so this page never shows on its own.
+    if (self === top && /Windows/.test(navigator.userAgent)) location.replace('frame.html' + location.search);
+
     // Here, not in main.js: it has to run before the first paint, or a dark start flashes light. main.js calls it again
     // on every change, so the saved setting is read only here. Returns the setting: 'system', 'light' or 'dark'.
     // The accent goes with it: 'bot' (each agent's own color) or 'black'.
