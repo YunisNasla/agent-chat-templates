@@ -17,6 +17,15 @@
         ],
         "createdAt": "2027-01-01T00:23:43.945Z",
         "reason": "Claude: false positive. The test page has no animation of its own; the shared app.css blinks a dot only while an agent is really running, and the report card's dot is still."
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template7/test/find.html"
+        ],
+        "createdAt": "2027-01-01T06:03:22.659Z",
+        "reason": "Claude: false positive. The test page only loads app.css, whose blinking dot shows an agent that is actually running; it predates the find bar"
       }
     ]
   }

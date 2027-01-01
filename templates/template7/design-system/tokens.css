@@ -56,6 +56,12 @@
   --color-bubble-user-ink: #ffffff;
   --color-bubble-agent: #f4f4f4;    /* mixed with the agent tint in app.css */
 
+  /* Find (Ctrl F): every match, the current one, and the letters on both. The same in both themes, since a match can sit on
+     any bubble colour. Lighter than --color-waiting, so it never reads as Awaiting approval. */
+  --color-find: #fff0a6;
+  --color-find-current: #ffd60a;
+  --color-find-ink: #0a0a0a;
+
   /* Sidebar */
   --color-sidebar-tint: #f6f6f6;   /* the window ground the conversation panel floats on (template5's side panel grey) */
   --color-sidebar-text: var(--color-text);   /* one text ramp: the sidebar uses the app's text colours in both themes */

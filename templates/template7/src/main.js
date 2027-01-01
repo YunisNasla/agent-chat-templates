@@ -17,6 +17,7 @@ import { RoomSheet } from './components/RoomSheet.js';
 import { SettingsSheet } from './components/SettingsSheet.js';
 import { Tour, STEPS } from './components/Tour.js';
 import { CommandBar } from './components/CommandBar.js';
+import { FindBar } from './components/FindBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
 import { nextRun, usePresence, waiting, held, MAX_PINS } from './ui.js';
 
@@ -350,6 +351,7 @@ function App() {
               detailsOpen=${showDetails && !details.closing} item=${view.item} actions=${actions} />`}
       <//></main>
       ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
+      <${FindBar} />
       <${Resizer} side="sidebar" />
       ${showDetails && !details.closing && !overlay && html`<${Resizer} side="details" />`}
       ${card && html`<${AgentSheet} agent=${card.agent} draft=${card.draft} proposal=${card.proposal} handoff=${card.handoff} tourPage=${stop?.page} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${card.proposal ? (values) => actions.saveChange(card.proposal, values) : actions.save}

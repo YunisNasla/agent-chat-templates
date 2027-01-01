@@ -118,7 +118,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
     const trigger = e.currentTarget, r = trigger.getBoundingClientRect(), at = document.activeElement;
     if (pop.open && !pop.closing && menu.trigger === trigger) return closeMenu(true);
     hidePeek();
-    setMenu({ kind, item: { name }, from: at.closest('.menu') ? menu.from : at, trigger, kb: e.detail === 0, x: r.left, y: r.bottom + 6, n: (menu?.n || 0) + 1 });
+    setMenu({ kind, item: { name }, from: at.closest('[role="menu"]') ? menu.from : at, trigger, kb: e.detail === 0, x: r.left, y: r.bottom + 6, n: (menu?.n || 0) + 1 });
     pop.show();
   };
   // Ctrl N presses +. A press without a pointer opens the menu with New agent highlighted, and a second one closes it.

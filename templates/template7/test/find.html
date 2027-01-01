@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Find checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; } iframe { position: fixed; inset: 0 auto auto 0; border: 0; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="page"></div>
+  <script type="module">
+    // Checks the find bar (Ctrl F): what counts as a match, then the bar itself in the real app. Serve the template and open
+    // this page with the tab in front; it takes about 10 seconds and prints pass or fail.
+    import { findIn } from '../src/components/FindBar.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    const page = document.getElementById('page');
+    const hits = (markup, query) => { page.innerHTML = markup; return findIn(page, query).map(String); };
+    is('capitals don\'t matter', hits('<p>Thermal test, thermal slot</p>', 'THERMAL'), ['Thermal', 'thermal']);
+    is('symbols are plain text', hits('<p>cost (net) is 3.5, not 325</p>', '(net) is 3.5'), ['(net) is 3.5']);
+    is('a dot is only a dot', hits('<p>3.5 and 325</p>', '3.5'), ['3.5']);
+    is('letters that change length in lowercase don\'t shift the match', hits('<p>İİİ launch</p>', 'launch'), ['launch']);
+    is('across a mention', hits('<p>Ask <span>@morning-brief</span> about it</p>', 'ask @morning-brief about'), ['Ask @morning-brief about']);
+    is('not across two paragraphs', hits('<p>range</p><p>safety</p>', 'range safety'), []);
+    is('nothing typed, or only spaces', [hits('<p>a b</p>', ''), hits('<p>a b</p>', '  ')], [[], []]);
+    is('closed cards, hidden text and icons don\'t count', hits(`<div inert>slot</div><span class="sr-only">slot</span><span aria-hidden="true">slot</span>
+      <div style="display:none">slot</div><textarea>slot</textarea><svg><text>slot</text></svg><p>slot</p>`, 'slot').length, 1);
+    const line = (width) => `<div class="side-name" style="width:${width}px">Morning brief about the thermal slot</div>`;
+    is('the cut-off end of a line doesn\'t count', [hits(line(120), 'thermal'), hits(line(120), 'morning'), hits(line(600), 'thermal')], [[], ['Morning'], ['thermal']]);
+    page.innerHTML = '';
+
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    frame.width = 1280; frame.height = 800;
+    await new Promise((r) => { frame.onload = r; frame.src = `../index.html?t=${Date.now()}`; });
+    await wait(900);
+    const win = frame.contentWindow, doc = frame.contentDocument, $ = (s) => doc.querySelector(s);
+    const press = async (key, more) => {
+      const e = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+      (doc.activeElement ?? doc.body).dispatchEvent(e); await wait(60); return e.defaultPrevented;
+    };
+    const type = async (text) => { const el = $('.find input'); el.focus(); el.value = text; el.dispatchEvent(new win.Event('input', { bubbles: true })); await wait(60); };
+    const marked = (name) => [...(win.CSS.highlights.get(name) ?? [])];
+    const count = () => $('.find-count').textContent;
+    const inView = (r) => { const a = r.getBoundingClientRect(), b = $('.thread').getBoundingClientRect(); return a.top >= b.top + 66 && a.bottom <= b.bottom; };
+    const now = () => marked('find-current')[0];
+
+    frame.focus(); $('#composer-input').focus();
+    is('Ctrl F is taken from the browser', await press('f', { ctrlKey: true }), true);
+    is('it opens with the cursor in it', doc.activeElement === $('.find input'), true);
+    await type('44817');
+    const total = marked('find').length;
+    is('every match is marked, in the chat first', [total >= 3, $('.main').contains(marked('find')[0].startContainer)], [true, true]);
+    is('the current match is in view', inView(now()), true);
+    const first = Number(count().split(' ')[0]);
+    is('the count says where you are', [count(), now() === marked('find')[first - 1]], [`${first} of ${total}`, true]);
+    await press('Enter');
+    is('Enter goes on', count(), `${first % total + 1} of ${total}`);
+    await press('Enter', { shiftKey: true });
+    is('Shift+Enter goes back', count(), `${first} of ${total}`);
+    for (let i = first; i < total; i++) await press('Enter');
+    is('the last one', count(), `${total} of ${total}`);
+    await press('Enter');
+    is('then round to the first', [count(), inView(now())], [`1 of ${total}`, true]);
+    await type('zzzz');
+    is('nothing found', [count(), marked('find').length, $('.find .icon-btn').disabled], ['No matches', 0, true]);
+
+    await type('destination');
+    const closed = marked('find').length;
+    [...doc.querySelectorAll('.approval .btn')].find((b) => b.textContent === 'Preview').click();
+    await wait(400);
+    is('opening a card finds the words in it', marked('find').length, closed + 1);
+
+    await type('brief');
+    const place = $('.thread').scrollTop, was = marked('find').length;
+    [...doc.querySelectorAll('.messages p')].at(0).append(' brief');
+    await wait(60);
+    is('new text is found, without scrolling', [marked('find').length, $('.thread').scrollTop], [was + 1, place]);
+
+    await press('Escape'); await wait(200);
+    is('Esc closes it, clears the marks and goes back to the message box', [!!$('.find'), win.CSS.highlights.size, doc.activeElement.id], [false, 0, 'composer-input']);
+    await press('f', { ctrlKey: true });
+    is('it opens with the last search, selected', [$('.find input').value, $('.find input').selectionEnd], ['brief', 5]);
+    await press('n', { ctrlKey: true }); await wait(200);
+    is('Ctrl N still opens its menu from the find bar', [...doc.querySelectorAll('.menu-item')].map((b) => b.textContent.trim()), ['New agent', 'New room']);
+    await press('Escape'); await wait(200);
+    is('and goes back to the find bar', doc.activeElement === $('.find input'), true);
+    await press('Escape'); await wait(200);
+    $('.side-top .btn').click(); await wait(500);
+    is('over an open card it does nothing', [await press('f', { ctrlKey: true }), !!$('.find')], [true, false]);
+    frame.remove();
+
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.title = `${failed} failed of ${lines.length}`;
+    document.getElementById('out').textContent = `${document.title}\n\n${lines.join('\n')}`;
+  </script>
+</body>
+</html>
