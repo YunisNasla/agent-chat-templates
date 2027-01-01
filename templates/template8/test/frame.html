@@ -20,16 +20,16 @@
     const lines = [];
     const is = (what, got, want) => lines.push(`${got === want ? 'pass' : 'FAIL'}  ${what}${got === want ? '' : `: got ${got}, want ${want}`}`);
     try {
-      for (const [scaling, want] of [[1, 1], [1.25, 0.8], [1.5, 0.8], [1.75, 0.8], [2, 0.8], [3, 0.8]]) {
+      for (const [scaling, want] of [[1, 1], [1.25, 0.9], [1.5, 0.9], [1.75, 0.9], [2, 0.9], [3, 0.9]]) {
         is(`Windows at ${scaling * 100}%: the app at ${want * 100}%`, frameScale(scaling, 1536, 1536), want);
       }
       // The browser's own zoom multiplies the pixel ratio and narrows the page by as much.
       for (const zoom of [0.5, 0.8, 1.25, 1.5, 2]) {
         is(`browser zoom ${zoom * 100}% at 100% scaling changes nothing`, frameScale(zoom, 1920, 1920 / zoom), 1);
-        is(`browser zoom ${zoom * 100}% at 125% scaling changes nothing`, frameScale(1.25 * zoom, 1536, 1536 / zoom), 0.8);
+        is(`browser zoom ${zoom * 100}% at 125% scaling changes nothing`, frameScale(1.25 * zoom, 1536, 1536 / zoom), 0.9);
       }
-      is('window borders and a 48px side bar at 125%', frameScale(1.25, 1000, 1000 - 16 - 48), 0.8);
-      is('a browser that gives no window size', frameScale(1.25, 0, 1536), 0.8);
+      is('window borders and a 48px side bar at 125%', frameScale(1.25, 1000, 1000 - 16 - 48), 0.9);
+      is('a browser that gives no window size', frameScale(1.25, 0, 1536), 0.9);
 
       const outer = document.createElement('iframe');
       outer.src = `../frame.html?t=${Date.now()}`;
