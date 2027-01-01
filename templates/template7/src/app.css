@@ -1214,21 +1214,22 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
   @starting-style { opacity: 0; translate: 0 -4px; }
 }
 /* Skills folder (Instructions page): a path row like the Folders header, and the skills it holds in a group card. */
+.skills-folder { grid-template-columns: minmax(0, 1fr); } /* lets a long path end in … instead of widening the page */
 .folder-path { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--text-body-sm); }
 .folder-path svg { flex: none; color: var(--color-text-secondary); }
 .folder-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Mono only for a real path: the empty state is a sentence, so it reads in the UI font like every other hint. */
 .folder-path[data-empty] { font-family: inherit; color: var(--color-text-secondary); }
-.skill-name { font-family: var(--font-mono); font-size: var(--text-body-sm); font-weight: var(--weight-semibold); }
 /* A new path fades in through a slight blur; the button's Choose / Reading… label swaps like Stop / Resume (.btn has the transition). */
 .folder-path {
   transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
 .skills-folder .btn.swap { @starting-style { opacity: 0; filter: blur(2px); } }
+.skill-list { margin-top: 6px; } /* 16px under the hint, like the rows above it */
 /* Skills fill in one after another, 40ms apart (--n caps at 8), so a big folder never lags. */
 .skill-list > li {
-  display: grid; gap: 2px; padding: 10px 12px;
+  display: grid; gap: 2px; padding: 12px 14px; overflow-wrap: anywhere; /* spaced like .toggle-row, the card above */
   transition: opacity var(--duration-medium) var(--ease-out), translate var(--duration-medium) var(--ease-out);
   transition-delay: calc(var(--n) * 40ms);
   @starting-style { opacity: 0; translate: 0 4px; }

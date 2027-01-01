@@ -253,13 +253,14 @@ export function AgentSheet({ agent, draft, proposal, handoff, agents, defaultMod
           </div>
           ${errors.skillsFolder
             ? html`<p class="field-error" role="alert">${errors.skillsFolder}</p>`
-            : html`<p class="field-hint">One subfolder per skill, each with a SKILL.md inside.</p>`}
-          ${v.skillsFolder && (v.skillsFound.length
-            ? html`<ul class="group skill-list" role="list" key=${v.skillsFolder}>
-                ${v.skillsFound.map((s, i) => html`
-                  <li style=${{ '--n': Math.min(i, 8) }}><span class="skill-name">${s.name}</span>${s.description && html`<span class="source-desc">${s.description}</span>`}</li>`)}
-              </ul>`
-            : html`<p class="field-hint">No skills found in this folder. Each skill needs its own subfolder with a SKILL.md.</p>`)}
+            : html`<p class="field-hint">${v.skillsFolder && !v.skillsFound.length
+                ? 'No skills found in this folder. Each skill needs its own subfolder with a SKILL.md.'
+                : 'One subfolder per skill, each with a SKILL.md inside.'}</p>`}
+          ${!errors.skillsFolder && v.skillsFolder && v.skillsFound.length > 0 && html`
+            <ul class="group skill-list" role="list" key=${v.skillsFolder}>
+              ${v.skillsFound.map((s, i) => html`
+                <li style=${{ '--n': Math.min(i, 8) }}><span class="source-name">${s.name}</span>${s.description && html`<span class="source-desc">${s.description}</span>`}</li>`)}
+            </ul>`}
         </section>`}`,
 
     model: () => html`
