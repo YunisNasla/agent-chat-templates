@@ -1,8 +1,8 @@
 import { html } from 'htm/preact';
-import { Icon, StatusDot, LEVELS, levelOf, clock } from '../ui.js';
+import { Icon, StatusDot, LEVELS, levelOf, held, clock } from '../ui.js';
 
-const LABEL = { running: 'Run in progress', stopped: 'Run stopped', failed: 'Run failed', done: 'Run report' };
-export const runState = (m) => (m.live ? 'running' : m.stopped ? 'stopped' : m.error ? 'failed' : 'done');
+const LABEL = { running: 'Run in progress', waiting: 'Waiting for your approval', stopped: 'Run stopped', failed: 'Run failed', done: 'Run report' };
+export const runState = (m) => (held(m) ? 'waiting' : m.live ? 'running' : m.stopped ? 'stopped' : m.error ? 'failed' : 'done');
 
 const ORDER = Object.keys(LEVELS); // worst first
 export const byLevel = (list = []) => list.toSorted((a, b) => ORDER.indexOf(levelOf(a)) - ORDER.indexOf(levelOf(b)));
@@ -34,15 +34,16 @@ function Finding({ f }) {
 // onRunAgain: for a failed run; left out while the agent is running.
 export function RunReport({ m, onRunAgain }) {
   const state = runState(m), label = LABEL[state] + (m.run.scheduled ? ' · Scheduled' : '');
+  const dot = { running: 'running', waiting: 'awaiting' }[state]; // only while the run is on
   const findings = byLevel(m.run.findings), open = byLevel(m.run.open);
   return html`
     <section class="result-card report" data-state=${state} aria-label=${m.text ? `${label}: ${m.text}` : label}>
       <div class="card-top">
-        <div aria-live="polite"><p class="card-label" key=${label}>${state === 'running' && html`<${StatusDot} status="running" />`}${label}</p></div>
-        <time>${state === 'running' && 'Started '}${clock(m.at)}</time>
+        <div aria-live="polite"><p class="card-label" key=${label}>${dot && html`<${StatusDot} status=${dot} />`}${label}</p></div>
+        <time>${dot && 'Started '}${clock(m.at)}</time>
       </div>
-      <div class="report-body" key=${state}>
-        ${state === 'running' ? html`<p class="muted">The report shows here when it's done.</p>`
+      <div class="report-body" key=${dot ? 'on' : state}>
+        ${dot ? html`<p class="run-note muted" key=${state}>${state === 'waiting' ? 'The run continues once you answer below.' : 'The report shows here when it\'s done.'}</p>`
           : state === 'stopped' ? html`<p class="muted">Stopped before it finished, so there's no report.</p>`
           : html`
             <h3>${m.text}</h3>

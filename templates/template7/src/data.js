@@ -124,10 +124,10 @@ export const agents = [
     sources: ['cam'],
   },
   {
-    id: 'po', name: 'PO Chaser', icon: 'ringed', tint: 'ink', status: 'idle',
+    id: 'po', name: 'PO Chaser', icon: 'ringed', tint: 'ink', status: 'running',
     description: 'Finds late purchase orders for your parts and drafts the expedite note to the supplier.',
     instructions: 'Each weekday, check open POs for my programs. For any past its promised date, draft a polite expedite email to the supplier contact. Never send without my OK.',
-    auto: true, days: [1, 2, 3, 4, 5], every: 1440, from: '10:00', until: '11:00', last: ago(0, 10, 0),
+    auto: true, days: [1, 2, 3, 4, 5], every: 1440, from: '10:00', until: '11:00', last: ago(1, 10, 0),
     m365: { outlook: 'read_write' }, sources: ['procurement'],
   },
   {
@@ -205,6 +205,15 @@ export const calls = {
     call('c2', 'agents', 'agents_run_history', 'Checking recent runs', 'Checked recent runs', '43 runs', 1500, { days: 14 }, { runs: 43, failed: [{ agent: 'Contract Reader', error: 'Vendor 7 MSA.pdf is open in another program' }], noRuns: ['Timesheet Helper'] }),
   ],
 };
+// What an agent's sample run stops to ask for before it can finish.
+export const asks = {
+  po: { title: 'Expedite PO 45120 with Vendor 12', meta: 'Asks for a new ship date · 1 recipient', state: null,
+    doing: 'Sending', done: 'Sent', notDone: 'Not sent', failed: 'Couldn\'t send. Outlook didn\'t respond.', denyReply: 'OK, I won\'t send it.',
+    preview: {
+      rows: [['To', 'Vendor 12 Order Desk'], ['Subject', 'PO 45120: request for updated ship date']],
+      body: 'Hello,\n\nPO 45120 for the star tracker brackets was promised for December 12. Could you share an updated ship date?\n\nThank you',
+    } },
+};
 // The first n calls, the last of them as it stands: still running, or failed.
 const upTo = (list, n, last) => list.slice(0, n).map((c, i) => (i === n - 1 ? { ...c, ...last } : c));
 const RUNNING = { state: 'running', output: null };
@@ -221,6 +230,7 @@ const RUNNING = { state: 'running', output: null };
 //   findings: [{ level: 'urgent' | 'action' | 'info', title, changed, text, actions, sources: [{ label, url }] }], only what is new or changed.
 //   changed: reported before, and the agent noticed a change since. actions: what you need to do, a line each; none = "No action needed".
 //   url: only on a source the service has verified; it opens in the browser. The rest show as plain text.
+// With live and an approval on the same message, the run waits for your answer, then goes on to its report (held in ui.js).
 // On the message itself: error, the reason a run failed; unseen: true when findings arrive while the agent's chat isn't open.
 // The manager's approvals carry change: { agent: its id, or null for a new one, to: only the changed fields, named as in AgentSheet.js }.
 // Their title and rows come from it (AgentChange.js), so the card can't differ from what Approve does.
@@ -292,23 +302,17 @@ export const threads = {
       ] } },
   ],
   po: [
-    { id: 'po-0', from: 'po', at: ago(1, 10, 3), text: 'Two POs are past their promised date', calls: calls.po, took: 9600,
+    { id: 'po-0', from: 'po', at: ago(2, 10, 3), text: 'Two POs are past their promised date', calls: calls.po, took: 9600,
       run: { scheduled: true, findings: [
         { level: 'action', title: 'PO 45120, star tracker brackets', text: 'Vendor 12 promised them for December 12.', actions: ['Ask Vendor 12 for a new ship date'], sources: [{ label: 'PO 45120', url: 'https://procurement.example.com/po/45120' }] },
         { level: 'info', title: 'PO 45177, thermal straps', text: 'Vendor 4 promised them for December 15. They shipped yesterday.', sources: [{ label: 'PO 45177', url: 'https://procurement.example.com/po/45177' }] },
       ] } },
-    { id: 'po-1', from: 'po', at: ago(0, 10, 3), text: 'Two late POs, same as yesterday', calls: calls.po, took: 9100,
+    { id: 'po-1', from: 'po', at: ago(1, 10, 3), text: 'The same two POs are late', calls: calls.po, took: 9100,
       run: { scheduled: true, open: [
         { level: 'action', title: 'PO 45120, star tracker brackets: no new ship date' },
         { level: 'info', title: 'PO 45177, thermal straps: shipped, not received yet' },
       ] } },
-    { id: 'po-2', from: 'po', at: ago(0, 10, 4), text: 'I drafted an expedite note to Vendor 12 for the brackets. I\'ll send it from your Outlook once you say so.',
-      approval: { title: 'Expedite PO 45120 with Vendor 12', meta: 'Asks for a new ship date · 1 recipient', state: null,
-        doing: 'Sending', done: 'Sent', notDone: 'Not sent', failed: 'Couldn\'t send. Outlook didn\'t respond.', denyReply: 'OK, I won\'t send it.',
-        preview: {
-          rows: [['To', 'Vendor 12 Order Desk'], ['Subject', 'PO 45120: request for updated ship date']],
-          body: 'Hello,\n\nPO 45120 for the star tracker brackets was promised for December 12. Could you share an updated ship date?\n\nThank you',
-        } } },
+    { id: 'po-2', from: 'po', at: ago(0, 10, 3), live: true, run: { scheduled: true }, calls: calls.po, took: 9100, approval: asks.po },
   ],
   ncr: [
     { id: 'ncr-1', from: 'ncr', at: ago(0, 8, 6), text: 'One NCR now blocks a build', unseen: true,

@@ -24,8 +24,8 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
   // still on its way down nor a growing message box counts as having scrolled up.
   const seen = useRef(0), top = useRef(0), count = useRef(0), dots = useRef(false);
   // Read during render: the DOM has not been patched yet. 80px is about a message, and less than one wheel notch (100).
-  // Tool calls and the answer arrive on a message already here, so they count too.
-  const grown = messages.reduce((n, m) => n + (m.calls?.length ?? 0) + (m.text ? 1 : 0), 0);
+  // Tool calls, a run's approval and the answer arrive on a message already here, so they count too.
+  const grown = messages.reduce((n, m) => n + (m.calls?.length ?? 0) + (m.approval ? 1 : 0) + (m.text ? 1 : 0), 0);
   const now = scroller.current;
   const near = !now || now.scrollHeight - Math.max(seen.current, now.scrollTop + now.clientHeight) < 80;
   useLayoutEffect(() => {
@@ -162,7 +162,7 @@ function Approval({ a, id, onAnswer, onEdit, onToggle }) {
   // An agent card can be taller than the chat: answered from its foot, its header may end up above the view.
   const settle = (e) => a.body && a.closed && e.target === e.currentTarget && e.target.parentNode.scrollIntoView({ block: 'nearest', behavior: still() ? 'instant' : 'smooth' });
   const s = a.state || 'pending';
-  const label = { pending: 'Awaiting approval', sending: 'Approved', approved: 'Approved', failed: a.failed, denied: 'Denied' }[s];
+  const label = { pending: 'Awaiting approval', sending: 'Approved', approved: 'Approved', failed: a.failed, denied: 'Denied', stopped: 'Run stopped' }[s];
   const fold = a.preview ? html`
     <dl>${a.preview.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
     ${a.preview.body && html`<p class="draft-body">${a.preview.body}</p>`}` : a.fold;

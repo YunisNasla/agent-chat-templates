@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useRef } from 'preact/hooks';
-import { Icon, still } from '../ui.js';
+import { Icon, held, still } from '../ui.js';
 import { M365, SOURCES } from '../data.js';
 import { count } from './AgentChange.js';
 
@@ -25,13 +25,14 @@ export function words(c) {
 }
 
 // The line's words. failed is set apart because only it is red.
-export function lineOf({ calls, live, stopped, took: ms }) {
-  if (live) {
+export function lineOf(m) {
+  const { calls, live, stopped, took: ms } = m;
+  if (live && !held(m)) {
     const now = calls.findLast((c) => c.state === 'running');
     return { text: now ? `${words(now)}…` : 'Thinking…' };
   }
   const n = count(calls.length, 'tool call'), failed = calls.filter((c) => c.state === 'failed').length;
-  return { text: stopped ? `Stopped after ${n}` : n, failed: failed ? `${failed} failed` : null, time: !stopped && ms != null ? took(ms) : null };
+  return { text: stopped ? `Stopped after ${n}` : n, failed: failed ? `${failed} failed` : null, time: !live && !stopped && ms != null ? took(ms) : null };
 }
 
 const iconOf = (source) => (M365.some((s) => s.id === source) ? 'cloud' : source === 'folder' ? 'folder-open'
@@ -50,7 +51,7 @@ export function ToolCalls({ m }) {
   return html`
     <div class="tools">
       <button class="btn small ghost" aria-expanded=${open} aria-controls=${id} onClick=${() => setOpen(!open)}>
-        ${m.live && html`<span class="spinner" aria-hidden="true"></span>`}
+        ${m.live && !held(m) && html`<span class="spinner" aria-hidden="true"></span>`}
         <span class="tools-now" key=${text}>${text}${failed && html` · <span data-tone="danger">${failed}</span>`}${time && ` · ${time}`}</span>
         <${Icon} name="chevron-down" size=${14} />
       </button>

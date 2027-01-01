@@ -188,8 +188,8 @@ html[data-ready] .details .routine-sub {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
-/* The approval and run report labels, the result, and the tool calls line, crossfade, both directions. */
-.thread[data-ready="true"] :is(.card-done, .approval .card-label, .report .card-label, .tools-now) {
+/* The approval and run report labels, a run's sentence, the result, and the tool calls line, crossfade, both directions. */
+.thread[data-ready="true"] :is(.card-done, .approval .card-label, .report .card-label, .run-note, .tools-now) {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
@@ -476,6 +476,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
   scroll-margin-top: 78px; /* clear of the sticky header */
   transition: --state var(--duration-medium) var(--ease-out);
 }
+.approval[data-state="stopped"] { --state: var(--color-text-secondary); }
 .approval[data-state="approved"] { --state: var(--color-text-success); }
 .approval:is([data-state="failed"], [data-state="denied"]) { --state: var(--color-danger); }
 .approval::after {
@@ -537,6 +538,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 /* Run report (RunReport.js): one card per run, from its start. Everything under the top line arrives together when the run ends. */
 .report { align-self: flex-start; width: min(560px, 100%); overflow-wrap: anywhere; }
 .report .card-label { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+.report[data-state="waiting"] .card-label { color: var(--color-waiting); }
 .report[data-state="failed"] .card-label { color: var(--color-danger); }
 .report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
 .report .notice { margin-top: 8px; }

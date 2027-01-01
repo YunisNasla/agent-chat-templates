@@ -17,7 +17,7 @@ import { RoomSheet } from './components/RoomSheet.js';
 import { SettingsSheet } from './components/SettingsSheet.js';
 import { CommandBar } from './components/CommandBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
-import { nextRun, usePresence, waiting, MAX_PINS } from './ui.js';
+import { nextRun, usePresence, waiting, held, MAX_PINS } from './ui.js';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const wide = matchMedia('(min-width: 1181px)'); // Details fits beside the chat (app.css)
@@ -111,10 +111,11 @@ function App() {
     setTyping(key);
     later(key, ms, () => { quiet(key); post(key, { from: key, text }); });
   };
-  // Works on one message: each tool call shows as it starts and fills in as it ends, then the answer lands under them.
+  // Works on one message: each tool call shows as it starts and fills in as it ends.
   // shortcut: sample calls on timers; drive it from the agent service's events once connected.
   // id: the message to fill in, for a run's card; otherwise the first call posts one.
-  const work = (key, calls, answer, onDone, id) => {
+  // end(id, took): what happens after the last call.
+  const work = (key, calls, end, id) => {
     const start = Date.now();
     let t = 600;
     calls.forEach((call) => {
@@ -129,17 +130,27 @@ function App() {
       later(key, t, () => setMsg(key, id, (m) => ({ calls: m.calls.map((c) => (c.id === call.id ? call : c)) })));
       t += 500;
     });
-    later(key, t, () => { setMsg(key, id, () => ({ ...answer, live: false, took: Date.now() - start, at: Date.now() })); onDone?.(); });
+    later(key, t, () => end(id, Date.now() - start));
   };
-  // Stop: whatever was still live in this chat ends where it is.
+  const land = (key, id, answer) => setMsg(key, id, () => ({ ...answer, live: false, at: Date.now() }));
+  // An agent's work is over: back to idle, or paused if it was. more: what else changes on it.
+  const rest = (id, more) => setAgents((list) => list.map((a) => (a.id === id && a.status === 'running'
+    ? { ...a, status: a.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, ...more } : a)));
+  // A run ends: its card becomes the report.
+  // shortcut: every sample run finds nothing new, and lists what the last report left open. The agent service sends the real report.
+  const endRun = (id, card, more) => {
+    const past = threads[id]?.findLast((m) => m.run && !m.live && !m.stopped && !m.error)?.run;
+    const open = [...(past?.findings ?? []).filter((f) => f.level !== 'info'), ...(past?.open ?? [])];
+    setMsg(id, card, (m) => ({ ...more, text: 'No changes since my last run', run: { ...m.run, open }, live: false, at: Date.now() }));
+    rest(id, { last: Date.now() });
+  };
+  // Stop: whatever was still live in this chat ends where it is, with the approval it was waiting on.
   const endLive = (key) => setThreads((t) => ({ ...t, [key]: (t[key] || []).map((m) => (m.live
-    ? { ...m, live: false, stopped: true, calls: m.calls?.map((c) => (c.state === 'running' ? { ...c, state: 'stopped' } : c)) } : m)) }));
-  // An agent works through its sample calls, for a run or a chat reply. ended: what else changes on it when it's done. id: a run's card.
-  const begin = (a, ended, answer, id) => {
-    const wasFailed = a.status === 'failed';
+    ? { ...m, live: false, stopped: true, ...(held(m) && { approval: { ...m.approval, state: 'stopped', closed: true } }), calls: m.calls?.map((c) => (c.state === 'running' ? { ...c, state: 'stopped' } : c)) } : m)) }));
+  // An agent works through its sample calls, for a run or a chat reply. end and id: as in work.
+  const begin = (a, end, id) => {
     patchAgent(a.id, { status: 'running', doing: 'Starting', wasPaused: a.status === 'paused' });
-    work(a.id, demo.calls[a.id], answer, () => setAgents((list) => list.map((x) => (x.id === a.id && x.status === 'running'
-      ? { ...x, status: x.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, ...ended(wasFailed) } : x))), id);
+    work(a.id, demo.calls[a.id], end, id);
   };
   // Saves an agent card's values, or an approved proposal's. No id: a new agent, and its id comes back.
   const store = (values) => {
@@ -168,17 +179,21 @@ function App() {
       // shortcut: canned demo replies; ask the manager service once it exists.
       if (key === 'manager' && text.startsWith('/audit')) {
         setTyping(key);
-        work(key, demo.calls.manager, demo.audit);
+        work(key, demo.calls.manager, (id, took) => land(key, id, { ...demo.audit, took }));
       } else if (demo.calls[key] && agent) {
         setTyping(key);
-        begin(agent, (wasFailed) => (wasFailed ? { status: 'failed' } : {}), { text: 'I checked again. Nothing new since my last result.' }); // a chat reply doesn't redo the failed run
+        begin(agent, (id, took) => {
+          land(key, id, { text: 'I checked again. Nothing new since my last result.', took });
+          rest(key, agent.status === 'failed' && { status: 'failed' }); // a chat reply doesn't redo the failed run
+        });
       } else if (agent || key === 'manager') reply(key, 'Got it. I\'ll work on that now and post the result here when it\'s done.');
     },
     approve(key, id, choice) {
-      const a = threads[key].find((m) => m.id === id).approval;
+      const { approval: a, live: inRun } = threads[key].find((m) => m.id === id);
+      const resume = (ms) => later(key, ms, () => endRun(key, id)); // the run it held up goes on. later(), so Stop still ends it
       const live = a.change && agents.find((x) => x.id === a.change.agent);
       const before = live && fieldsOf(live); // frozen with your answer, so an old card never rewrites itself
-      if (choice === 'deny') { patchMsg(key, id, 'approval', { state: 'denied', before, closed: true }); reply(key, a.denyReply, 900); return; }
+      if (choice === 'deny') { patchMsg(key, id, 'approval', { state: 'denied', before, closed: true }); inRun ? resume(1800) : reply(key, a.denyReply, 900); return; }
       if (a.change) { // saved here and now, so there is nothing to wait for
         const { agent, to } = a.change;
         const values = { ...proposed(live, to), id: agent };
@@ -190,6 +205,7 @@ function App() {
       patchMsg(key, id, 'approval', { state: 'sending' });
       // Not later(): Stop cancels the agent's timers, and that must not leave the card stuck on "Sending…".
       setTimeout(() => patchMsg(key, id, 'approval', a.failsOnce ? { state: 'failed', failsOnce: false } : { state: 'approved', closed: true }), 1600);
+      if (inRun && !a.failsOnce) resume(3400);
     },
     // Edit on an agent's approval card: the proposal until it's approved, then the agent itself.
     editChange(key, id) {
@@ -211,17 +227,10 @@ function App() {
       // A manual run on a paused agent leaves the schedule paused when it ends or is stopped.
       const a = agents.find((x) => x.id === id), wasPaused = a.status === 'paused';
       const calls = demo.calls[id], card = post(id, { from: id, live: true, run: {}, ...(calls && { calls: [] }) });
-      // shortcut: every sample run finds nothing new, and lists what the last report left open. The agent service sends the real report.
-      const past = threads[id]?.findLast((m) => m.run && !m.live && !m.stopped && !m.error)?.run;
-      const report = { text: 'No changes since my last run', run: { open: [...(past?.findings ?? []).filter((f) => f.level !== 'info'), ...(past?.open ?? [])] } };
-      if (calls) return begin(a, () => ({ last: Date.now() }), report, card);
+      if (calls) return begin(a, (_, took) => (demo.asks[id] ? setMsg(id, card, () => ({ took, approval: demo.asks[id] })) : endRun(id, card, { took })), card);
       patchAgent(id, { status: 'running', doing: 'Starting', wasPaused });
       later(id, 1500, () => patchAgent(id, { doing: 'Reading sources' }));
-      later(id, 4500, () => {
-        setAgents((list) => list.map((a) => (a.id === id && a.status === 'running'
-          ? { ...a, status: a.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, last: Date.now() } : a)));
-        setMsg(id, card, () => ({ ...report, live: false, at: Date.now() }));
-      });
+      later(id, 4500, () => endRun(id, card));
     },
     stop(id) {
       cancel(id);
