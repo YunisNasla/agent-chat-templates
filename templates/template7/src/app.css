@@ -511,7 +511,10 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .draft dl { margin-top: 12px; }
 .result-card .draft dl > div { grid-template-columns: 72px minmax(0, 1fr); }
 .result-card .draft dl > div:first-child { border-top: 0.5px solid var(--color-divider); }
+.result-card .draft:has(.callout) dl > div { grid-template-columns: 84px minmax(0, 1fr); column-gap: 12px; } /* room for "Destination" */
+.draft .callout { margin-top: 12px; }
 .draft-body { padding: 10px 0 2px; border-top: 0.5px solid var(--color-divider); white-space: pre-wrap; }
+.draft-body:has(+ .callout) { padding-bottom: 10px; border-bottom: 0.5px solid var(--color-divider); }
 /* An agent's settings on its approval card (AgentChange.js): label above value. An update puts Current and Updated side by side at every width, each with its own label. */
 .approval:has(.setting-list) { width: min(560px, 100%); }
 .approval:has(.setting-list[data-update]) { width: min(720px, 100%); }

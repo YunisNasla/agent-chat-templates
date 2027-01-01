@@ -165,7 +165,8 @@ function Approval({ a, id, onAnswer, onEdit, onToggle }) {
   const label = { pending: 'Awaiting approval', sending: 'Approved', approved: 'Approved', failed: a.failed, denied: 'Denied', stopped: 'Run stopped' }[s];
   const fold = a.preview ? html`
     <dl>${a.preview.rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
-    ${a.preview.body && html`<p class="draft-body">${a.preview.body}</p>`}` : a.fold;
+    ${a.preview.body && html`<p class="draft-body">${a.preview.body}</p>`}
+    ${a.preview.tip && html`<div class="callout"><${Icon} name="info" /><p>${a.preview.tip}</p></div>`}` : a.fold;
   const rest = html`
       ${a.body}
       ${fold && html`<div class="draft" id=${id} data-open=${open} inert=${!open}><div class="draft-inner">${fold}</div></div>`}
