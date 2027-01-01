@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mention checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; } #room { height: 480px; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="room"></div>
+  <script type="module">
+    // Checks the @ list in a room's message box. Serve the template and open this page; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { mentionAt } from '../src/ui.js';
+    import { Conversation } from '../src/components/Conversation.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const query = (text) => mentionAt(text, text.length)?.query ?? null;
+    is('mention: where it starts', ['@', 'Ask @Mor', '(@teams-d', 'a\n@'].map(query), ['@', '@mor', '@teams-d', '@']);
+    is('mention: not in an email, nor after a space', ['riley@example', '@morning-brief ', 'hello'].map(query), [null, null, null]);
+    is('mention: only up to the caret', mentionAt('Ask @mor now', 8), { start: 4, end: 8, query: '@mor' });
+
+    const agents = [['a', 'Morning Brief'], ['b', 'Teams Digest'], ['c', 'Not Here'], ['d', '日本']].map(([id, name]) => ({ id, name, icon: 'roxie', tint: 'blue', status: 'idle', sources: [] }));
+    const sent = [], el = document.getElementById('room'), tick = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+    const draw = (chat, messages = []) => render(html`<${Conversation} ...${chat} agents=${agents} messages=${messages} drafts=${{}} actions=${{ send: (key, text) => sent.push(text) }} />`, el);
+    const box = () => el.querySelector('textarea');
+    const rows = () => [...el.querySelectorAll('.mention-menu:not([data-closing]) [role="option"]')].map((r) => r.textContent);
+    const type = async (text) => { box().focus(); document.execCommand('insertText', false, text); await tick(); };
+    const press = async (key) => { box().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await tick(); };
+    const clear = async () => { box().focus(); box().select(); document.execCommand('delete'); await tick(); };
+
+    draw({ room: { id: 'r', name: 'Launch', members: ['a', 'b', 'd', 'gone'] } }, [{ id: 'm', from: 'me', at: Date.now(), text: 'Ask @morning-brief, please' }]);
+    await tick();
+    is('sent: the whole handle is colored', el.querySelector('.mention').textContent, '@morning-brief');
+    await type('Ask @');
+    is('@ lists the room\'s agents that have a handle', rows(), ['@morning-brief', '@teams-digest']);
+    is('no row is picked out at first', [el.querySelectorAll('.mention-menu [aria-selected="true"]').length, box().getAttribute('aria-activedescendant')], [0, null]);
+    await type('dig');
+    is('typing narrows it', rows(), ['@teams-digest']);
+    el.querySelector('.mention-menu [role="option"]').click();
+    await tick();
+    is('a click fills in the handle, and the list closes', [box().value, box().selectionStart, rows()], ['Ask @teams-digest ', 18, []]);
+    document.execCommand('undo');
+    await tick();
+    is('undo takes it back', box().value, 'Ask @dig');
+
+    await clear(); await type('@');
+    await press('ArrowDown'); await press('ArrowDown');
+    box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await tick(30);
+    is('the picked row stays lit while the list fades', el.querySelector('.mention-menu[data-closing] [aria-selected="true"]')?.textContent, '@teams-digest');
+    await tick();
+    is('arrow and Enter pick without sending', [box().value, sent], ['@teams-digest ', []]);
+    await press('Enter');
+    is('then Enter sends', sent, ['@teams-digest']);
+    await type('@mor'); await press('Enter');
+    is('Enter with no row picked out sends what you typed, and the list closes', [sent.at(-1), box().value, rows()], ['@mor', '', []]);
+    await type('@'); await press('ArrowUp'); await press('Tab');
+    is('up from the first goes to the last; Tab picks', box().value, '@teams-digest ');
+    await clear(); await type('@'); await press('Escape'); await type('mor');
+    is('Escape closes it for that mention', [box().value, rows()], ['@mor', []]);
+    await type(' @');
+    is('the next @ opens it again', rows().length, 2);
+    await type('zzz');
+    is('no match closes it', rows(), []);
+    await clear(); await type('@ now'); box().setSelectionRange(1, 1); await type('mor'); await press('ArrowDown'); await press('Enter');
+    is('before a space: no second space', box().value, '@morning-brief now');
+    await clear(); await type('@');
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await tick(200);
+    is('a press elsewhere closes it, and it leaves the page', [rows(), !!el.querySelector('.mention-menu')], [[], false]);
+
+    draw({ room: { id: 'empty', name: 'Empty', members: [] } }); await tick(); await type('@');
+    is('no agents, no list', rows(), []);
+    draw({ agent: agents[0] }); await tick(); await type('@');
+    is('not in an agent\'s own chat', rows(), []);
+    render(null, el);
+
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.getElementById('out').textContent = `${failed ? `${failed} FAILED` : 'All passed'} (${lines.length} checks)\n\n${lines.join('\n')}`;
+  </script>
+</body>
+</html>

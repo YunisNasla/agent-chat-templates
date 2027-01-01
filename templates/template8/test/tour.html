@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Guided tour checks</title>
+  <style>body { font: 14px/1.5 system-ui; margin: 24px; } #out { white-space: pre-wrap; } iframe { position: fixed; inset: 0 auto auto 0; border: 0; } /* stacked, all on screen: Chrome pauses a frame that isn't */</style>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <script type="module">
+    // Clicks through the guided tour in the real app, at three window sizes at once. Serve the template and open this page; it takes
+    // about 35 seconds and prints pass or fail. Keep the tab in front, in a window at least 1280 by 800.
+    const out = document.getElementById('out');
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // One copy of the app in its own frame, and what the checks read from it.
+    const open = () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const $ = (s) => frame.contentDocument.querySelector(s), $$ = (s) => [...frame.contentDocument.querySelectorAll(s)];
+      const button = (label) => $$('.tour button').find((b) => b.textContent === label);
+      const press = async (label, ms = 550) => { button(label).focus(); button(label).click(); await wait(ms); };
+      const title = () => $('.tour h2')?.textContent ?? null;
+      const load = async (search, w = 1280, h = 800) => {
+        frame.width = w; frame.height = h;
+        await new Promise((r) => { frame.onload = r; frame.src = `../index.html${search}${search ? '&' : '?'}t=${Date.now()}`; });
+        for (let i = 0; i < 50 && !$('.app'); i++) await wait(100);
+        await wait(700);
+      };
+      // What's open under the tour's card: 'settings', 'start', an agent page, or nothing.
+      const under = () => {
+        const cards = $$('dialog[open]:not(.tour)');
+        return cards.length > 1 ? 'more than one' : !cards.length ? null
+          : cards[0].matches('.settings') ? 'settings' : cards[0].matches('.start-picker') ? 'start' : $('[role="tab"][aria-selected="true"]').id.slice(4);
+      };
+      const hits = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const text = () => $('.sidebar').textContent;
+      const seen = () => [title(), under(), $$('[data-tour]').length];
+      return { frame, $, $$, button, press, title, load, hits, text, seen };
+    };
+
+    const CARDS = [['Welcome to Space Agents', null, 0], ['Settings', null, 1], ['Your account', 'settings', 1], ['Your API key', 'settings', 1],
+      ['Default model', 'settings', 1], ['Connection and data sources', 'settings', 1], ['Create an agent', null, 1], ['Start from a template', 'start', 1],
+      ['General: name and avatar', 'general', 2], ['Instructions and skills', 'instructions', 2], ['Model and long tasks', 'model', 2], ['Data sources', 'sources', 2],
+      ['Files and folders', 'files', 2], ['Schedule and task', 'schedule', 2], ['Advanced', 'advanced', 2], ['You\'re ready', null, 0]];
+
+    const kept = localStorage.getItem('sa4-tour');
+    const walk = async (w, h) => {
+      const { frame, $, $$, button, press, load, hits, seen } = open();
+      await load('?welcome', w, h);
+      for (const [i, want] of CARDS.entries()) {
+        is(`${w}×${h} card ${i + 1}: title, what's open, parts marked`, seen(), want);
+        const card = $('.tour').getBoundingClientRect(), sheet = $('dialog[open]:not(.tour)')?.getBoundingClientRect();
+        is(`${w}×${h} card ${i + 1}: inside the window`, card.left >= 0 && card.top >= 0 && card.right <= w && card.bottom <= h, true);
+        is(`${w}×${h} card ${i + 1}: none of its text cut off`, $('.tour').scrollHeight <= $('.tour').clientHeight, true);
+        if (sheet && w === 1280) is(`${w}×${h} card ${i + 1}: 24px from the card it opened`, Math.round(card.left - sheet.right), 24);
+        if (sheet) is(`${w}×${h} card ${i + 1}: clear of the card it opened`, hits(card, sheet), false);
+        const first = $('[data-tour="first"]'), last = $('[data-tour="last"]');
+        if (first) {
+          const page = $('.card-page-inner').getBoundingClientRect(), line = frame.contentWindow.getComputedStyle($('.card-page-inner'), '::after');
+          is(`${w}×${h} card ${i + 1}: one outline, from the first part's top to the last's bottom`, [line.top, line.height].map((x) => Math.round(parseFloat(x))),
+            [first.getBoundingClientRect().top - page.top, last.getBoundingClientRect().bottom - first.getBoundingClientRect().top].map(Math.round));
+        }
+        const part = $('[data-tour]')?.getBoundingClientRect();
+        if (part) {
+          const box = ($('[data-tour]').closest('.card-page, .sheet-body, .start-picker') ?? $('.app')).getBoundingClientRect();
+          is(`${w}×${h} card ${i + 1}: first part in view, not under the tour`, hits(part, box) && !hits({ left: part.left, right: part.right, top: part.top, bottom: Math.min(part.bottom, box.bottom) }, card), true); // the rest of a tall part is scrolled out of sight
+        }
+        if (sheet) {
+          const page = $('.card-page, .settings .sheet-body, .start-picker'), pane = $('.tour-scroll'), at = (r, x, y) => frame.contentDocument.elementFromPoint(r.left + x, r.top + y);
+          const size = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, el.scrollHeight - el.clientHeight].map(Math.round); };
+          is(`${w}×${h} card ${i + 1}: the scrolling pane lies over the page`, [size(pane), pane.contains(at(page.getBoundingClientRect(), 40, 40))], [size(page), true]);
+          const used = $$('.card-nav button, .sheet-foot button, .sheet-head button').filter((b) => b.closest('[open]:not(.tour)') && b.contains(at(b.getBoundingClientRect(), 9, 9)));
+          is(`${w}×${h} card ${i + 1}: tabs and buttons stay blocked`, used.length, 0);
+          pane.scrollTop = 1e6; await wait(60);
+          is(`${w}×${h} card ${i + 1}: scrolls to its page's end`, Math.round(page.scrollTop), page.scrollHeight - page.clientHeight); // and the next card still has to show its own part
+        }
+        const box = $('.tour .btn.ink').getBoundingClientRect();
+        is(`${w}×${h} card ${i + 1}: its buttons are on top`, $('.tour').contains(frame.contentDocument.elementFromPoint(box.left + 9, box.top + 9)), true);
+        if (i < 15) await press('Next');
+      }
+      for (let i = 14; i >= 0; i--) { await press('Back'); is(`${w}×${h} Back to card ${i + 1}`, seen(), CARDS[i]); }
+      is(`${w}×${h} card 1 has no Back`, !!button('Back'), false);
+    };
+    const ends = async () => {
+      const { frame, $, $$, button, press, title, load, text, seen } = open();
+      await load('?welcome');
+      is('Opens by itself on the first open', title(), CARDS[0][0]); // Done and Skip haven't been pressed yet
+      await press('Next');
+      button('Next').click(); await wait(600); button('Next').click(); await wait(600); button('Next').click(); await wait(600); button('Next').click(); await wait(600);
+      button('Next').click(); button('Next').click(); await wait(700); // card 6 closes Settings on the way to 7
+      is('A double-click while a card closes moves one on', title(), 'Create an agent');
+      await press('Next');
+      await press('Skip tutorial');
+      is('Skip closes the tour and what it opened', [$$('dialog').length, $$('[data-tour]').length, $('.app').hasAttribute('data-tour-on')], [0, 0, false]);
+      await load('?welcome');
+      is('Opens by itself only once', title(), null);
+
+      await load('');
+      const before = text();
+      const launch = async () => {
+        $('.side-top button').focus(); $('.side-top button').click(); await wait(500);
+        $$('.settings button').find((b) => b.textContent.trim() === 'Launch Tutorial').click(); await wait(800);
+      };
+      await launch();
+      is('Launch Tutorial closes Settings and starts at card 1', seen(), CARDS[0]);
+      await press('Next'); await press('Next');
+      is('Focus stays in the tour when it opens a card', frame.contentDocument.activeElement.textContent, 'Next');
+      await press('Back');
+      is('Back keeps focus too, when it closes one', frame.contentDocument.activeElement.textContent, 'Back');
+      await press('Next');
+      is('What it opened can\'t be clicked', $('.settings').contains(frame.contentDocument.elementFromPoint(400, 400)), false);
+      $('.tour').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: 1, clientX: 5, clientY: 5 }));
+      $('.tour').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 5, clientY: 5 })); await wait(400);
+      is('A click outside does not end it', title(), 'Your account');
+      frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(500);
+      is('Escape ends it and closes what it opened', $$('dialog').length, 0);
+      await launch();
+      for (let i = 0; i < 15; i++) await press('Next', 450);
+      is('The last card: Done, no Skip', [!!button('Done'), !!button('Skip tutorial')], [true, false]);
+      await press('Done');
+      is('Done leaves the home screen as it was', [$$('dialog').length, $$('[data-tour]').length, text() === before], [0, 0, true]);
+      is('Focus goes back to the gear', frame.contentDocument.activeElement.getAttribute('aria-label'), 'Settings');
+      $('.side-top button').click(); await wait(700);
+      const s = $('.settings').getBoundingClientRect();
+      is('Settings is centred again', Math.abs(s.left + s.width / 2 - 640) < 1, true);
+
+      // Ctrl N, which card 7 tells people to press.
+      const ctrlN = async () => { frame.contentDocument.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true })); await wait(400); };
+      const focused = () => frame.contentDocument.activeElement;
+      await ctrlN();
+      is('Ctrl N does nothing over an open card', !!$('.menu[role="menu"]'), false);
+      frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await wait(500);
+      $('.composer textarea').focus();
+      await ctrlN();
+      is('Ctrl N opens the + menu with New agent highlighted', [$$('.menu-item').map((b) => b.textContent.trim()), focused().textContent.trim()], [['New agent', 'New room'], 'New agent']);
+      await ctrlN();
+      is('Ctrl N again closes it and goes back to the message', [!!$('.menu[role="menu"]'), focused().tagName], [false, 'TEXTAREA']);
+      await ctrlN(); focused().click(); await wait(600);
+      is('New agent opens Create an agent', !!$('.start-picker[open]'), true);
+    };
+    localStorage.removeItem('sa4-tour');
+    const stopped = (err) => is(`Stopped: ${err.stack}`, false, true);
+    await Promise.all([[1280, 800], [1000, 700], [640, 540]].map(([w, h]) => walk(w, h).catch(stopped)));
+    localStorage.removeItem('sa4-tour');
+    await ends().catch(stopped); // alone: it checks focus, which frames take from each other
+    document.querySelectorAll('iframe').forEach((f) => f.remove());
+    kept === null ? localStorage.removeItem('sa4-tour') : localStorage.setItem('sa4-tour', kept);
+    lines.unshift(`${lines.filter((l) => l.startsWith('FAIL')).length} failed of ${lines.length}`);
+    out.textContent = lines.join('\n');
+    document.title = lines[0];
+  </script>
+</body>
+</html>

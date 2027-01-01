@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Space Agents</title>
+  <script>
+    // Here, not in main.js: it has to run before the first paint, or a dark start flashes light. main.js calls it again
+    // on every change, so the saved setting is read only here. Returns the setting: 'system', 'light' or 'dark'.
+    // The accent goes with it: 'bot' (each agent's own color) or 'black'.
+    function applyTheme() {
+      const theme = localStorage.getItem('sa4-theme') || 'system';
+      document.documentElement.dataset.theme = theme !== 'system' ? theme
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.accent = localStorage.getItem('sa4-accent') || 'bot';
+      return theme;
+    }
+    applyTheme();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="logo/logo-16.svg" />
+  <link rel="stylesheet" href="design-system/tokens.css" />
+  <link rel="stylesheet" href="src/app.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "./vendor/preact.mjs",
+      "preact/hooks": "./vendor/preact-hooks.mjs",
+      "htm": "./vendor/htm.mjs",
+      "htm/preact": "./vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

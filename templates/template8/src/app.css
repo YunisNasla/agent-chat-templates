@@ -1,0 +1,1511 @@
+/* template8 styles: template7 with a wide chat laid out for messages of any length. template7 was template6 matched to Grok Bot, with every control 4px taller. template6 was template5 with a floating conversation panel, agent tints, a blue accent and a blue-black dark mode.
+   Values come from design-system/tokens.css. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: var(--font-sans);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body-sm);
+  letter-spacing: var(--tracking-body-sm);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-text); /* the text colour: black in light, white in dark */
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+button:disabled { cursor: default; }
+time, .side-meta, dd { font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in srgb, var(--color-accent) 24%, transparent); }
+/* Find matches (FindBar.js). Windows contrast themes paint both in their own highlight colour, so there the underline marks the current one. */
+::highlight(find) { background-color: var(--color-find); color: var(--color-find-ink); }
+::highlight(find-current) { background-color: var(--color-find-current); color: var(--color-find-ink); text-decoration: underline 2px; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-bg-active) transparent; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--color-text-secondary); }
+
+/* ---------- Shell ---------- */
+.app {
+  position: relative; /* places the find bar */
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0px;
+  height: 100vh; overflow: hidden; background: var(--color-sidebar);
+  /* Always 3 tracks so the Details column can animate: the chat narrows as the pane slides in from the edge.
+     Close 240ms (keep in step with usePresence for details in main.js), open 320ms. */
+  transition: grid-template-columns var(--duration-medium) var(--ease-drawer);
+}
+.app[data-details="true"] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--details-width); transition-duration: var(--duration); }
+/* Drag handles on the sidebar and Details seams (Resizer.js): invisible 8px hit areas centred on the 1px lines. Hover
+   only changes the cursor, as in native split views. While dragging the grid follows the pointer, no easing, except
+   for the rail snap (data-snap). Above the sticky header (2) and tips (3), below the Details overlay (10) and menus. */
+.resizer { position: fixed; top: 0; bottom: 0; z-index: var(--layer-resizer); width: 8px; cursor: col-resize; touch-action: none; outline: none; }
+.resizer[data-side="sidebar"] { left: calc(var(--sidebar-width) - 4px); }
+.resizer[data-side="details"] { right: calc(var(--details-width) - 4px); }
+.resizer::after {
+  content: ""; position: absolute; inset: 0 3px; background: var(--color-focus); opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.resizer:focus-visible::after { opacity: 1; }
+html[data-resizing] { cursor: col-resize; user-select: none; }
+html[data-resizing]:not([data-snap]) .app { transition: none; }
+/* The conversation fills the window, as in Grok: no gap, corners or shadow, just Grok's 1px line where it meets the
+   sidebar (measured: 230 light, 32 dark; solid, drawn as a shadow so it takes no space). */
+.main {
+  min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--color-bg); box-shadow: -1px 0 0 var(--color-seam-sidebar);
+}
+
+/* ---------- Shared atoms ---------- */
+/* Agent gear color. --tint comes from data-tint; --bubble-tint is the send button (the lighter top of your bubble's sheen), --bubble-sheen your bubble. */
+[data-tint="teal"] { --tint: var(--tint-teal); --bubble-tint: var(--bubble-teal); --bubble-sheen: var(--bubble-teal-sheen); }
+[data-tint="violet"] { --tint: var(--tint-violet); --bubble-tint: var(--bubble-violet); --bubble-sheen: var(--bubble-violet-sheen); }
+[data-tint="pink"] { --tint: var(--tint-pink); --bubble-tint: var(--bubble-pink); --bubble-sheen: var(--bubble-pink-sheen); }
+[data-tint="blue"] { --tint: var(--tint-blue); --bubble-tint: var(--bubble-blue); --bubble-sheen: var(--bubble-blue-sheen); }
+[data-tint="green"] { --tint: var(--tint-green); --bubble-tint: var(--bubble-green); --bubble-sheen: var(--bubble-green-sheen); }
+[data-tint="orange"] { --tint: var(--tint-orange); --bubble-tint: var(--bubble-orange); --bubble-sheen: var(--bubble-orange-sheen); }
+[data-tint="brown"] { --tint: var(--tint-brown); --bubble-tint: var(--bubble-brown); --bubble-sheen: var(--bubble-brown-sheen); }
+[data-tint="ink"] { --tint: var(--tint-ink); }
+.avatar { flex: none; display: block; overflow: visible; }
+/* Roxie parts (src/agent-icons.js). Only .gear and friends take the agent's tint. */
+.avatar .rock { fill: var(--rock); }
+.avatar .speck { fill: var(--rock-shade); }
+.avatar .gear { fill: var(--tint); }
+.avatar .gear-shade { fill: color-mix(in srgb, var(--tint) 74%, var(--gear-shade)); }
+/* Black has no darker shade, so the hard hat's ridge and brim go grey; without them it reads as a bowler. */
+[data-theme="light"] .avatar[data-icon="hardhat"][data-tint="ink"] .gear-shade { fill: var(--hardhat-ridge); }
+.avatar .eye-white { fill: var(--googly); stroke: var(--rock-shade); stroke-width: 0.5; }
+.avatar :is(.pupil, .dark) { fill: var(--pupil); }
+.avatar .device { fill: var(--device); }
+.avatar .star { fill: var(--star); }
+.avatar .flame { fill: var(--flame); }
+.avatar :is(.mouth, .logo, .line, .trail, .glint, .device-line, .panel-line, .orbit, .glass-rim) { fill: none; stroke-linecap: round; }
+.avatar .mouth { stroke: var(--pupil); stroke-width: 1.3; }
+.avatar .logo { stroke: var(--googly); stroke-width: 1.4; }
+.avatar[data-tint="ink"] .logo { stroke: var(--eye-on-ink); }
+.avatar :is(.line, .glass-rim) { stroke: var(--tint); stroke-width: 2.2; }
+.avatar .glass { fill: var(--tint); fill-opacity: 0.16; }
+.avatar .glint { stroke: var(--glint); stroke-width: 1.3; opacity: 0.8; }
+.avatar .trail { stroke: var(--flame); stroke-width: 2.4; }
+.avatar .device-line { stroke: var(--device); stroke-width: 1.8; }
+.avatar .panel-line { stroke: var(--googly); stroke-opacity: 0.55; stroke-width: 0.8; }
+.avatar .orbit { stroke: var(--rock-shade); stroke-width: 1.2; stroke-dasharray: 1.5 2.2; }
+
+.person {
+  --size: 24px;
+  width: var(--size); height: var(--size); flex: none;
+  display: inline-grid; place-items: center; border-radius: 50%;
+  background: var(--color-bg-active); color: var(--color-text-secondary);
+  font-size: calc(var(--size) * 0.4); font-weight: var(--weight-semibold); letter-spacing: 0;
+  padding-top: 0.08em; /* capitals sit high in their line, 1px at size 40: this centres them */
+}
+.side-icon { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; color: var(--color-text-secondary); }
+/* In the sidebar, icon rows take the agent avatar's 44px slot so every name starts on one line. */
+.sidebar .side-icon { width: 44px; }
+.sidebar .side-row .side-icon svg { width: 18px; height: 18px; } /* Activity and room icons 16 → 18 beside the 44px avatars */
+.side-icon.big { width: 28px; height: 28px; border-radius: calc(28px * 0.26); background: var(--color-secondary); }
+.side-icon.huge { width: 56px; height: 56px; border-radius: calc(56px * 0.26); background: var(--color-secondary); }
+
+.dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--color-text-tertiary); }
+.dot[data-status="running"] { background: var(--color-dot-success); }
+.dot[data-status="failed"] { background: var(--color-danger); }
+/* Header states: Ready (steady green), Running task (green, blinking), Awaiting approval (amber, like its words; blue is for new items and buttons). */
+.dot[data-status="ready"] { background: var(--color-dot-success); }
+.dot[data-status="awaiting"] { background: var(--color-waiting); }
+.dot[data-status="paused"] { background: var(--color-paused); }
+:is(.toolbar, .pin-avatar, .row-avatar) .dot { transition: background-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-standard); }
+:is(.toolbar, .pin-avatar, .row-avatar) .dot[data-status="running"] { animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.btn {
+  height: 36px; padding: 0 16px; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-full); white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: var(--opacity-disabled); }
+.btn.primary { background: var(--color-primary); color: var(--color-primary-ink); }
+.btn.secondary { background: var(--color-secondary); }
+.btn.secondary[aria-pressed="true"] { background: var(--color-bg-active); }
+/* Grok's "Share" pill: white with a thin outline, light grey fill on hover. */
+.btn.pill {
+  background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-pill-edge);
+  min-width: 96px; justify-content: center; /* whole-pixel width keeps the icon beside it on the pixel grid */
+  /* .btn's, plus the edge: it eases with the fill (in dark mode, where it changes). */
+  transition: background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out), opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
+}
+@media (hover: hover) { .btn.pill:hover { background: var(--color-pill-hover); box-shadow: inset 0 0 0 1px var(--color-pill-edge-hover); } }
+/* A sheet's Cancel / Save. Cancel rests on the pill's hover grey; Save takes the agent "ink"
+   color (black, off-white in dark mode). Fills ease out. */
+.btn:is(.soft, .ink) { min-width: 96px; transition-timing-function: var(--ease-out); }
+.btn.soft { background: var(--color-secondary); }
+.btn.ink { background: var(--color-confirm); color: var(--color-confirm-ink); }
+@media (hover: hover) {
+  .btn.soft:hover { background: var(--color-bg-active); }
+  .btn.ink:hover { background: var(--color-confirm-hover); }
+}
+.btn.small { height: 32px; padding: 0 12px; font-size: var(--text-caption); }
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+  .btn.secondary:hover:not(:disabled) { background: var(--color-bg-active); }
+}
+
+.icon-btn {
+  width: 36px; height: 36px; flex: none;
+  display: inline-grid; place-items: center;
+  border-radius: var(--radius-md); color: var(--icon-rest, var(--color-text-secondary));
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+.icon-btn:active { transform: scale(0.94); }
+.icon-btn.small { width: 28px; height: 28px; border-radius: var(--radius-sm); }
+.icon-btn[aria-pressed="true"] { background: var(--color-bg-active); color: var(--color-text); }
+@media (hover: hover) { .icon-btn:hover { background: var(--color-bg-hover); color: var(--color-text); } }
+
+.status-line {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: var(--text-caption); line-height: var(--leading-caption); letter-spacing: var(--tracking-caption);
+  color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.status-line[data-status="failed"] { color: var(--color-danger); }
+.status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Only the toolbar line animates, so one status change never moves in several places at once. */
+html[data-ready] .toolbar .status-text {
+  transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; filter: blur(2px); transform: translateY(2px); }
+}
+/* Run now / Stop swap crossfades the same way, but not on first paint. */
+.thread[data-ready="true"] .btn.swap { @starting-style { opacity: 0; filter: blur(2px); } }
+/* The schedule switch swaps the routine's window for "Paused" and back: a crossfade, not on first paint. */
+html[data-ready] .details .routine-sub {
+  transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; filter: blur(2px); }
+}
+/* The approval and run report labels, a run's sentence, the result, and the tool calls line, crossfade, both directions. */
+.thread[data-ready="true"] :is(.card-done, .approval .card-label, .report .card-label, .run-note, .tools-now) {
+  transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; filter: blur(2px); }
+}
+/* "Sending…" waits 400ms before fading in, so a fast action goes straight to its result without a flash. */
+.thread[data-ready="true"] .card-done[data-state="sending"] { transition-delay: 400ms; }
+
+.notice {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px; border-radius: var(--radius-lg);
+  background: var(--color-danger-soft);
+}
+.notice > svg { color: var(--color-danger); flex: none; margin-top: 2px; }
+.notice p { flex: 1; }
+
+/* ---------- Sidebar ----------
+   Grok's rows, matched letter for letter from a 1:1 screenshot at our 300px width. Pills 13px in, 12px corners, 5px apart;
+   44px avatars; Grok's grey selection; names, previews and headings at 15/20 regular, on the 73px text column. */
+.sidebar {
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--color-sidebar); color: var(--color-text);
+  padding: 15px 13px 0; /* 15px down: the 36px round buttons centre on the header's 33px line */
+}
+/* Grok's round buttons: the Share pill's look as a 36px circle. Settings at the left; Search and New at the right. */
+.side-top { display: flex; gap: 15px; margin: 0 8px 12px; }
+.side-top > :first-child { margin-right: auto; }
+.btn.pill.side-round { width: 36px; height: 36px; min-width: 0; padding: 0; color: var(--color-text); }
+.side-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 8px; scroll-padding: 31px 0 8px; } /* a row reached by keyboard stops below the fade */
+/* Scrolled rows dissolve into the ground under Search and New, as in Grok Bot (a straight fade, 31px). It grows
+   down from the edge over the first 16px of scrolling: none at rest, and no hard line even
+   when the list barely scrolls. It sits over the avatars and under the tips. */
+.side-scroll::before {
+  content: ""; display: block; position: sticky; top: 0; z-index: var(--layer-sticky); height: 31px; margin-bottom: -31px;
+  background: linear-gradient(var(--color-sidebar), transparent); pointer-events: none; transform: scaleY(0); transform-origin: top;
+}
+@supports (animation-timeline: scroll()) {
+  .side-scroll::before { animation: side-fade linear both; animation-timeline: scroll(); animation-range: 0 16px; }
+}
+/* Chrome holds the last frame when a scrolled list stops needing to scroll (window enlarged, agent deleted): drop it there. */
+.side-scroll { container-type: scroll-state; }
+@container not scroll-state(scrollable: top) { .side-scroll::before { animation: none; } }
+@keyframes side-fade { to { transform: none; } }
+.sidebar .pinned { grid-template-columns: repeat(var(--n), calc((100% - 8px) / 3)); justify-content: center; gap: 4px; margin-bottom: 12px; }
+:is(.pin, .side-row) { width: 100%; text-align: inherit; } /* buttons that lay out as plain blocks */
+.pin {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 4px 8px; border-radius: var(--radius-xl);
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out);
+}
+.pin:active { scale: 0.97; }
+.pin[aria-current="page"] { background: color-mix(in srgb, var(--tint) 16%, transparent); }
+[data-accent="black"] .pin[aria-current="page"] { background: var(--color-sidebar-selected); }
+/* z-index: an avatar flying between a row and a tile (Sidebar.js flip) passes over the rows it crosses. */
+.pin-avatar, .row-avatar { display: block; position: relative; z-index: var(--layer-raised); flex: none; }
+.pin-avatar .avatar { width: 56px; height: 56px; }
+.row-avatar .avatar { width: 44px; height: 44px; }
+/* Every agent avatar carries its state dot, cut out of the avatar by a ring in the colour behind it (--dot-ring follows the row). */
+:is(.pin-avatar, .row-avatar) .dot { position: absolute; right: -1px; bottom: 1px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--dot-ring, var(--color-sidebar)); }
+.row-avatar .dot { width: 8px; height: 8px; } /* a step smaller beside the 44px row avatars than on the pinned tiles */
+.side-row[aria-current="page"], [data-accent="black"] .pin[aria-current="page"] { --dot-ring: var(--color-sidebar-selected-solid); }
+@media (hover: hover) {
+  .side-row:not([aria-current]):hover { --dot-ring: var(--color-sidebar-hover-solid); }
+}
+/* What waits on you (waiting in ui.js): a number at a full row's right end, or on the avatar's top-right corner (pinned tiles, the
+   icon rail). The bottom-right corner stays the state dot's. Display is held through the exit so the text beside it widens only once it's gone. */
+.count {
+  flex: none; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-full);
+  background: var(--color-accent); color: var(--color-accent-ink);
+  font-size: 11px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; /* below the 13px caption on purpose: at 13 semibold the pill looked bulky */
+  transition: opacity var(--duration-medium) var(--ease-out), scale var(--duration-medium) var(--ease-out);
+}
+.count[data-on="false"] {
+  display: none; opacity: 0; scale: 0.9;
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+}
+html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0.9; } }
+.pin-avatar .count { position: absolute; top: -1px; left: calc(100% - 13px); box-shadow: 0 0 0 2px var(--dot-ring, var(--color-sidebar)); }
+.pin-name { max-width: 100%; font-size: var(--text-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) {
+  .pin:not([aria-current]):hover { background: var(--color-sidebar-hover); }
+}
+/* 30px tall inside the padding: the height of the + button it used to hold, so the lists keep their places. It centres
+   the title 5px down: 23 from a row to its capitals, 15 from its baseline to the next row. */
+.side-head { display: flex; align-items: center; padding: 13px 2px 5.5px 9px; box-sizing: content-box; min-height: 30px; }
+.side-head h2 { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); font-weight: var(--weight-regular); color: var(--color-text-secondary); }
+.sidebar ul { display: grid; gap: 5px; }
+/* No API key: the red notice as a button, pinned under the list until a key is saved. It rises in once, shortly after the
+   app opens; its space is there from the start. Rows scrolling behind it fade over its top 16px. */
+.key-note {
+  position: relative; z-index: var(--layer-sticky); flex: none; width: 100%; margin-bottom: 13px; text-align: left; border-radius: var(--radius-xl);
+  transition: background-color var(--duration-fast) var(--ease-standard), scale var(--duration-fast) var(--ease-out),
+    opacity var(--duration-medium) var(--ease-out) 400ms, translate var(--duration-medium) var(--ease-out) 400ms;
+  @starting-style { opacity: 0; translate: 0 8px; }
+}
+:is(.key-note, .side-expand)::before {
+  content: ""; position: absolute; inset: -16px 0 auto; height: 16px; pointer-events: none;
+  background: linear-gradient(transparent, var(--color-sidebar));
+}
+:is(.sidebar:has(.key-note[data-on="true"]), html[data-rail] .sidebar) .side-scroll { padding-bottom: 16px; scroll-padding-bottom: 16px; }
+.key-text { flex: 1; font-size: var(--text-body-sm); line-height: var(--leading-body-sm); }
+.key-hint { display: block; text-wrap: balance; font-size: var(--text-caption); line-height: var(--leading-caption); color: color-mix(in srgb, var(--color-text) 65%, transparent); } /* the usual grey is 4.4:1 on the red */
+.key-note .tip { display: none; } /* only the icon rail needs it */
+.key-note:active { scale: 0.97; }
+@media (hover: hover) { .key-note:hover { background: color-mix(in srgb, var(--color-danger) 16%, transparent); } }
+.key-note[data-on="false"] {
+  display: none; opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out), display var(--duration-fast) allow-discrete;
+}
+/* Expand sidebar: the icon rail's last item, a plain icon like the header's Details button. Not when the window forces the rail: there's nothing to expand to. */
+.side-expand {
+  display: none; z-index: var(--layer-sticky); align-self: center; margin-bottom: 13px;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out), opacity var(--duration-medium) var(--ease-out);
+}
+.side-expand::before { inset-inline: -17px; } /* the rows' 70px, wider than the button */
+.key-note[data-on="true"] + .side-expand::before { display: none; } /* the note above has the fade */
+.key-note[data-on="false"] + .side-expand { margin-bottom: 21px; } /* on its own it sits a little higher */
+@media not (max-width: 860px) {
+  html[data-rail] .side-expand { display: inline-grid; @starting-style { opacity: 0; } }
+}
+.side-row {
+  position: relative; display: flex; align-items: center; gap: 9px;
+  height: 38px; padding: 0 10px 0 7px; border-radius: var(--radius-xl);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.side-row[aria-current="page"] { background: var(--color-sidebar-selected); }
+@media (hover: hover) { .side-row:not([aria-current]):hover { background: var(--color-sidebar-hover); } }
+:is(.agent-row, .room-row) { height: auto; min-height: 59px; padding-block: 7.5px; } /* 44px avatar; name + preview (42) centred: 59 tall */
+/* The gap between stacked items belongs to the item after it, so the pointer never drops into dead space. */
+.side-row + .side-row { margin-top: 2px; } /* Activity, Manage agents */
+.side-row + .side-row::before,
+.card-tabs [role="tab"] + [role="tab"]::before,
+.time-opt + .time-opt::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; }
+.sidebar ul:not(.pinned) li + li > .side-row::before { content: ""; position: absolute; inset: -5px 0 auto; height: 5px; }
+.pinned li + li > .pin::before { content: ""; position: absolute; inset: 0 auto 0 -4px; width: 4px; }
+.side-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+:is(.side-text, .peek) .status-line { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-text-secondary); align-items: flex-start; }
+:is(.side-text, .peek) .status-line .dot { margin-top: 7px; }
+:is(.side-text, .peek) .status-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:is(.side-text, .peek) .status-line[data-status="failed"] { color: var(--color-danger); }
+.side-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Last message under the name: the status line's type, one line (line breaks fold into spaces). */
+.side-preview {
+  font-size: var(--text-body-sm); line-height: var(--leading-body-sm); letter-spacing: var(--tracking-body-sm);
+  color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* The hover box with an agent's or room's latest message (Sidebar.js), Grok's: 284 wide, 10px off the tile and centred on it,
+   64px tall with one line and 84 with two. Fixed, so the scrolling list can't clip it. Moves like .tip (its 400ms wait is in
+   Sidebar.js); going from tile to tile it just jumps. The pointer passes through to the tiles it covers. */
+.peek {
+  position: fixed; z-index: var(--layer-menu); width: 284px; padding: 10px; display: grid; gap: 4px; pointer-events: none;
+  border-radius: var(--radius-popup); background: var(--color-surface); box-shadow: var(--shadow-popover);
+  translate: 0 -50%; transform-origin: left center;
+  transition: opacity var(--duration-pop) var(--ease-out), scale var(--duration-pop) var(--ease-out), translate var(--duration-pop) var(--ease-out);
+  @starting-style { opacity: 0; scale: 0.96; translate: -4px -50%; }
+}
+.peek[data-closing] { opacity: 0; scale: 0.96; translate: -4px -50%; transition-duration: var(--duration-pop-out); }
+.peek-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.peek-head svg { flex: none; }
+.peek-head svg:not(.avatar) { color: var(--color-text-secondary); } /* the room mark, as in its row */
+.peek-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peek .side-preview { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.side-meta {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  font-size: var(--text-caption); color: var(--color-text-secondary);
+}
+.checks label:has(:disabled) { cursor: default; color: var(--color-text-secondary); }
+.checks input:disabled { opacity: var(--opacity-disabled); }
+
+/* ---------- Conversation ---------- */
+.conversation { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+.thread { position: relative; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; } /* positioned: holds its messages' .sr-only text, which would stretch the window under a tall chat */
+.toolbar {
+  position: sticky; top: 0; z-index: var(--layer-sticky);
+  display: flex; align-items: center; gap: 12px;
+  height: var(--toolbar-height); padding: 0 12px 0 20px;
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent); /* the chat's own color: flush at rest, frosted over scrolled content */
+  -webkit-backdrop-filter: var(--glass-toolbar); backdrop-filter: var(--glass-toolbar);
+}
+.toolbar-title { min-width: 0; flex: 1; padding-top: 1.5px; } /* the 18px name line sits lower; the status line keeps its place */
+.toolbar-title h1 { font-size: var(--text-body-sm); line-height: 18px; /* name + 18px status line = 36px, the avatar's height */ font-weight: var(--weight-regular); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toolbar-actions { display: flex; align-items: center; gap: 8px; }
+/* Header icons rest a step stronger than other icon buttons: 1px lines on a 1x screen read thin and grainy at 55%. */
+:is(.toolbar, .side-expand) { --icon-rest: var(--color-header-icon); }
+
+.messages {
+  width: min(var(--thread-width), 100% - 48px); margin: 0 auto;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: calc(100% - var(--toolbar-height)); padding: 24px 0 60px;
+}
+/* 24px when the other side speaks, 16px between messages from the same one, so several in a row read as separate messages. */
+.messages > li + li { margin-top: 24px; }
+.messages > .msg[data-first="false"] { margin-top: 16px; }
+/* Times, events and New start a block. */
+.messages > li + :is(.day, .event, .new-divider) { margin-top: 40px; }
+.messages > :is(.day, .event, .new-divider) + li { margin-top: 26px; }
+/* Optical: a card's drop shadow (0 2px 8px) shades ~4px under it, so what follows one sits 4px further down. */
+.messages > li:has(> .result-card:last-child) + li { margin-top: 28px; }
+.messages > li:has(> .result-card:last-child) + .msg[data-first="false"] { margin-top: 20px; }
+.messages > li:has(> .result-card:last-child) + :is(.day, .event, .new-divider) { margin-top: 44px; }
+.day, .event {
+  text-align: center; color: var(--color-text-secondary);
+  font-size: var(--text-caption); line-height: var(--leading-caption); letter-spacing: var(--tracking-caption);
+  font-weight: var(--weight-regular); /* plain, like Grok Bot's markers */
+  text-box: trim-both cap alphabetic; /* gap = visible space: no line-box air around the letters */
+}
+/* Agents on the chat's left edge, you on its right. */
+.msg {
+  display: flex; flex-direction: column; gap: 12px; width: min(var(--message-width), 100%);
+  scroll-margin: 90px 0 36px; /* opened from Activity, it lands clear of the sticky header */
+}
+.msg.mine { align-self: flex-end; width: auto; max-width: min(var(--reply-width), 85%); }
+.msg-who { display: flex; align-items: center; gap: 8px; margin-bottom: -4px; font-weight: var(--weight-semibold); }
+/* The bubble. Its 24px lines carry 2px of air above and below the words, so 6px reads as 8 and one line makes it 36px tall. */
+.msg-text {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: fit-content; max-width: 100%;
+  padding: 6px 13px; border-radius: var(--radius-bubble); background: var(--color-bubble-agent);
+  line-height: var(--leading-message); overflow-wrap: anywhere;
+}
+/* Yours carries Grok's faint top-to-bottom sheen (the *-sheen tokens). In an agent's chat it and the send button take the agent's
+   bubble shade, with white text. Rooms (no agent), ink agents and the Neutral accent (Settings) keep the default. The send button
+   stays flat so it keeps its grey → color fade. */
+.msg.mine .msg-text { background: var(--color-bubble-user-sheen); color: var(--color-bubble-user-ink); }
+:root:not([data-accent="black"]) .msg.mine[data-tint]:not([data-tint="ink"]) .msg-text { background: var(--bubble-sheen); color: var(--bubble-ink); }
+.msg-text :is(p, li) { white-space: pre-line; }
+.msg-text h3 { font-size: inherit; line-height: var(--leading-body-sm); font-weight: var(--weight-semibold); margin-bottom: -6px; }
+.msg-text > * + h3 { margin-top: 8px; } /* nearer what it heads than what came before */
+.msg-text strong { font-weight: var(--weight-semibold); }
+.msg-text :is(ul, ol) { display: grid; gap: 4px; padding-left: 20px; list-style: disc; }
+.msg-text ol { list-style: decimal; font-variant-numeric: tabular-nums; }
+.msg-text li { padding-left: 2px; }
+.msg-text li::marker { color: var(--color-text-secondary); }
+:root:not([data-accent="black"]) .composer[data-tint]:not([data-tint="ink"]) .send:not(:disabled) { background: var(--bubble-tint); color: var(--bubble-ink); }
+.mention { color: var(--color-text-accent); font-weight: var(--weight-semibold); }
+.msg.mine .mention, .msg.mine li::marker { color: inherit; }
+/* Tool calls (ToolCalls.js): one quiet line over the answer, opening to the steps, each opening to its raw input and output.
+   Its words start on the bubble's letters, 13px in. */
+.tools { margin-bottom: -4px; }
+.tools .btn.ghost { position: relative; height: 24px; }
+.tools .btn.ghost::before { content: ""; position: absolute; inset: -4px 0; } /* still 32px to click */
+.tools > .btn.ghost { max-width: 100%; padding-left: 13px; }
+.tools > .btn .spinner { margin-right: 2px; }
+.tools > .btn .tools-now { overflow: hidden; text-overflow: ellipsis; }
+.tools .btn > svg { flex: none; }
+.tools .group { margin: 8px 1px 1px; } /* 1px: room for its hairline inside the clipping fold */
+.tool-row {
+  width: 100%; min-height: 40px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.tool-row:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .tool-row:hover { background: var(--color-bg-hover); } }
+.tool-row > svg { flex: none; color: var(--color-text-secondary); }
+.tool-row > svg:last-child { transition: rotate var(--duration-medium) var(--ease-out); }
+.tool-row[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
+.tool-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tool-result { max-width: 45%; text-align: right; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.tool-result:not([data-tone]) { color: var(--color-text-secondary); }
+.tool-raw { padding: 0 12px 12px; }
+.tool-id { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.tool-part { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-top: 4px; }
+.tool-part h4 { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.tool-part .btn.ghost { margin-right: -8px; padding: 0 8px; }
+.tool-none { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.tool-raw .manifest { white-space: pre-wrap; overflow-wrap: anywhere; }
+.manifest + .tool-none { margin-top: 6px; }
+.tools, .tool-step { scroll-margin: 78px 0 36px; } /* clear of the sticky header and the message box's fade */
+.thread[data-ready="true"] .tool-step { transition: opacity var(--duration-medium) var(--ease-out); @starting-style { opacity: 0; } }
+/* The answer landing under its calls arrives like a new message, and so does a run's report inside its card. --state: an approval card's own fade, which this would replace. */
+.thread[data-ready="true"] :is(.tools ~ :not(.report), .report:not([data-state="running"]) .report-body) {
+  transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out), --state var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(8px); }
+}
+.result-card {
+  padding: var(--inset-card); border-radius: var(--radius-xl);
+  background: var(--color-surface); box-shadow: var(--shadow-raised);
+}
+.result-card h3 { font-size: var(--text-body-sm); font-weight: var(--weight-semibold); margin-bottom: 4px; }
+.result-card dl > div { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 0.5px solid var(--color-divider); }
+.result-card dl > div:first-child { border-top: 0; }
+.result-card dd { color: var(--color-text-secondary); }
+/* The card that waits on you. Wash and label follow its state: orange until there's a result (sending included),
+   then green if it worked, red if it failed or you denied it. --state is a registered colour (@property at the end of
+   this file) so both fade between states; a gradient alone can't transition. */
+.approval {
+  --state: var(--color-waiting);
+  position: relative; overflow: hidden; isolation: isolate;
+  scroll-margin-top: 78px; /* clear of the sticky header */
+  transition: --state var(--duration-medium) var(--ease-out);
+}
+.approval[data-state="stopped"] { --state: var(--color-text-secondary); }
+.approval[data-state="approved"] { --state: var(--color-text-success); }
+.approval:is([data-state="failed"], [data-state="denied"]) { --state: var(--color-danger); }
+.approval::after {
+  content: ""; position: absolute; inset: 0; z-index: var(--layer-below); pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--state) 6%, transparent), transparent 70%);
+}
+.approval .btn.primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.approval .card-actions .btn:is(.primary, .deny) { padding: 0 14px; } /* Approve / Deny */
+/* Deny: a "no", not a delete, so it rests grey, leaving Approve the only colored button, and shows the notices' red tint on hover. */
+.btn.deny { background: var(--color-secondary); }
+@media (hover: hover) { .btn.deny:hover:not(:disabled) { background: var(--color-danger-soft); } }
+@media (hover: hover) { .approval .btn.primary:hover:not(:disabled) { background: var(--color-accent-hover); } }
+.card-label { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-accent); margin-bottom: 6px; }
+.approval .card-label { color: var(--state); }
+.card-meta { display: block; color: var(--color-text-secondary); }
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; margin-top: 12px; }
+.card-done { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+.spinner { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+/* Preview: a quiet toggle whose chevron turns as the draft opens. */
+.btn.ghost { gap: 4px; padding: 0 8px 0 10px; color: var(--color-text-secondary); }
+.btn.ghost svg { transition: rotate var(--duration-medium) var(--ease-out); }
+.btn.ghost[aria-expanded="true"] svg { rotate: 180deg; }
+@media (hover: hover) { .btn.ghost:hover { background: var(--color-bg-hover); color: var(--color-text); } }
+/* The draft grows from 0fr to 1fr so the rows below slide instead of jumping. Closing is faster than opening. */
+.draft {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
+}
+.draft[data-open="true"] { grid-template-rows: 1fr; opacity: 1; transition-duration: var(--duration-medium); }
+.draft-inner { min-height: 0; overflow: hidden; }
+.draft dl { margin-top: 12px; }
+.result-card .draft dl > div { grid-template-columns: 72px minmax(0, 1fr); }
+.result-card .draft dl > div:first-child { border-top: 0.5px solid var(--color-divider); }
+.result-card .draft:has(.callout) dl > div { grid-template-columns: 84px minmax(0, 1fr); column-gap: 12px; } /* room for "Destination" */
+.draft .callout { margin-top: 12px; }
+.draft-body { padding: 10px 0 2px; border-top: 0.5px solid var(--color-divider); white-space: pre-wrap; line-height: var(--leading-message); }
+.draft-body:has(+ .callout) { padding-bottom: 10px; border-bottom: 0.5px solid var(--color-divider); }
+/* An agent's settings on its approval card (AgentChange.js): label above value. An update puts Current and Updated side by side at every width, each with its own label. */
+.setting-heads, .result-card dl.setting-list[data-update] > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+.setting-heads, .setting-list dt { font-size: var(--text-caption); line-height: var(--leading-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.setting-heads { padding: 12px 0 8px; color: var(--color-text); } /* a step above the setting names under them */
+.setting-none { margin-top: 12px; }
+.draft .setting-list[data-update] { margin-top: 0; } /* carries on from the heads or rows above it */
+/* Close card: everything under the header folds. The inner box reaches the card's edges, so it clips neither the changed rows nor a focus ring. */
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-top > div { min-width: 0; }
+.approval > :is(h3, .card-meta) { overflow-wrap: anywhere; }
+.card-top .btn { flex: none; margin: -7px -8px -7px 0; } /* centred on the label's 18px line; its text ends at the card's padding, as All settings does */
+.card-fold > .draft-inner { margin: 0 calc(-1 * var(--inset-card)) calc(-1 * var(--inset-card)); padding: 0 var(--inset-card) var(--inset-card); }
+.result-card dl.setting-list > div { grid-template-columns: minmax(0, 1fr); row-gap: 2px; border-top: 0.5px solid var(--color-divider); }
+.setting-list dd { white-space: pre-wrap; overflow-wrap: anywhere; } /* long Windows paths wrap anywhere */
+.setting-list dd:last-child { color: var(--color-text); }
+.setting-list dd .avatar { display: inline-block; vertical-align: middle; margin-right: 8px; }
+/* The changed rows share one rounded blue panel (blue = new). Solid, so the state's wash behind it can't change the blue as the card grows. */
+.setting-list:has(> [data-changed]) { margin-inline: -8px; border-radius: var(--radius-lg); background: var(--color-changed); }
+.setting-list > [data-changed] { padding-inline: 8px; }
+.approval .setting-list > [data-changed]:first-child, .setting-list:has(> [data-changed]) + .draft .setting-list > :first-child { border-top: 0; } /* no line along the panel's rounded edges */
+/* Run report (RunReport.js): one card per run, from its start. Everything under the top line arrives together when the run ends. */
+.report { overflow-wrap: anywhere; }
+.report .card-label { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+.report[data-state="waiting"] .card-label { color: var(--color-waiting); }
+.report[data-state="failed"] .card-label { color: var(--color-danger); }
+.report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.report .notice { margin-top: 8px; }
+.report .finding, .still-open { padding-top: 12px; margin-top: 12px; border-top: 0.5px solid var(--color-divider); }
+.report h4 { font-size: inherit; font-weight: var(--weight-semibold); }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.finding-head h4 { order: 1; flex-basis: 100%; } /* its own line, under the level and Changed */
+.finding-level { display: inline-flex; align-items: center; gap: 5px; }
+.finding-level, .finding-changed { font-size: var(--text-caption); font-weight: var(--weight-semibold); }
+.finding-changed { padding: 0 7px; border-radius: var(--radius-full); background: var(--color-secondary); } /* grey: blue is the level beside it */
+.finding-actions li > span { color: var(--color-text-secondary); }
+.finding > * + * { margin-top: 4px; }
+.finding-sources { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.finding-sources a { color: var(--color-text-accent); text-decoration: none; text-underline-offset: 2px; }
+.finding-sources a svg { margin-left: 3px; vertical-align: -1px; }
+@media (hover: hover) { .finding-sources a:hover { text-decoration: underline; } }
+.still-open h4 span { font-weight: var(--weight-regular); color: var(--color-text-secondary); }
+:is(.finding-actions, .still-open) li { display: flex; gap: 8px; }
+.still-open li { margin-top: 6px; }
+:is(.finding-actions, .still-open) li > span { flex: none; height: 1lh; display: inline-flex; align-items: center; }
+.new-divider {
+  display: flex; align-items: center; gap: 12px;
+  font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-new);
+}
+.new-divider span { text-box: trim-both cap alphabetic; }
+.new-divider::before, .new-divider::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--color-new) 35%, transparent); }
+.thinking { display: flex; align-items: center; gap: 12px; padding-left: 13px; color: var(--color-text-secondary); font-size: var(--text-caption); }
+.thinking > span:last-child { text-box: trim-both cap alphabetic; }
+.dots { display: flex; gap: 4px; align-items: center; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--tint, var(--color-text-secondary)); animation: pulse 1.2s infinite var(--ease-out); }
+[data-accent="black"] .thinking { --tint: initial; } /* grey dots, as in rooms */
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pulse { 0%, 100% { opacity: 0.45; transform: scale(0.9); } 40% { opacity: 1; transform: scale(1.25); } }
+
+/* New messages fade and rise; messages already there on open do not. */
+.thread[data-ready="true"] :is(.msg, .day, .event, .thinking) {
+  transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(8px); }
+}
+
+/* New messages (Conversation.js): over the chat's foot, clear of the message box's fade, while something waits further down.
+   As wide as the chat, with the same room kept for a scrollbar, so the button centres on the messages. */
+.conversation > .thread, .jump { grid-area: 1 / 1; }
+.jump {
+  align-self: end; display: grid; justify-items: center; padding: 40px 0; z-index: var(--layer-raised);
+  overflow: hidden; scrollbar-width: thin; scrollbar-gutter: stable; pointer-events: none;
+}
+.jump .btn {
+  --lift: 0 0 0 1px var(--color-composer-edge), var(--shadow-popover); /* the message box's edge: it has to show over a card too */
+  gap: 6px; box-shadow: var(--lift); pointer-events: auto;
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-pop) var(--ease-out), translate var(--duration-pop) var(--ease-out);
+  @starting-style { opacity: 0; translate: 0 4px; }
+}
+.jump .btn[data-closing] { opacity: 0; transition-duration: var(--duration-pop-out); }
+@media (hover: hover) { .jump .btn:hover { background: color-mix(in srgb, var(--color-text) 5%, var(--color-surface)); box-shadow: var(--lift); } }
+
+/* Messages scroll under a fade into the composer. */
+.composer {
+  position: relative; z-index: var(--layer-raised); margin-top: -28px; padding: 28px 24px 19px;
+  background: linear-gradient(transparent, var(--color-bg) 28px);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  --tip-from: -50% 4px;
+}
+/* An unseen scrollbar, as wide as the chat's (nothing on a Mac that hides them), so the box lines up with the messages. */
+.composer::after { content: ""; overflow-y: scroll; scrollbar-width: thin; visibility: hidden; }
+.composer-box {
+  width: min(var(--thread-width), 100%); margin: 0 auto;
+  /* One row while the text fits between the buttons; once it wraps, the text takes the full width above them. */
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "attach text send";
+  align-items: end; align-content: end; gap: 8px; /* end: the buttons stay put while the height eases */
+  padding: 7px; border-radius: var(--radius-composer); /* half the 46px one-line height: a pill */
+  background: var(--color-surface);
+  /* Grok-style edge: a dim 1px outline at rest that darkens while hovered or typing in. Drawn as a shadow, so it takes no space. */
+  --edge: var(--color-composer-edge);
+  box-shadow: 0 0 0 1px var(--edge), var(--shadow-composer);
+  transition: box-shadow var(--duration-medium) var(--ease-out);
+}
+@media (hover: hover) { .composer-box:hover { --edge: var(--color-composer-edge-active); } }
+.composer-box:has(textarea:focus) { --edge: var(--color-composer-edge-active); }
+.composer-box[data-stack="true"] { grid-template-areas: "text text text" "attach . send"; border-radius: var(--radius-sheet); }
+.composer-box[data-stack="true"] { row-gap: 9px; }
+.composer-box[data-stack="true"] textarea { padding: 0 4px; min-height: 0; }
+.composer-box .attach { grid-area: attach; }
+/* Manage agents: an Audit circle beside Send, the + button's shape and fill, named by a tip above it. */
+.composer-box:has(.composer-tool) { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "attach text tool send"; }
+.composer-box:has(.composer-tool)[data-stack="true"] { grid-template-areas: "text text text text" "attach . tool send"; }
+.composer-tool {
+  grid-area: tool; width: 32px; height: 32px; flex: none; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: var(--color-secondary); color: var(--color-text-tertiary); /* the resting Send arrow's grey, its neighbour */
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-out), opacity var(--duration-medium) var(--ease-out);
+}
+.composer-tool:disabled { opacity: var(--opacity-disabled); } /* as .btn: it already rests in the light grey, so it fades while a reply is on */
+.composer-tool:active:not(:disabled) { transform: scale(0.97); }
+@media (hover: hover) { .composer-tool:hover:not(:disabled) { background: var(--color-bg-active); color: var(--color-text); } }
+.composer .tip { top: auto; bottom: calc(100% + 6px); transform-origin: bottom center; }
+/* The end buttons' tips line up with their outer edge: centred, a long one would be cut off by the window. */
+.composer :is(.attach, .send) { --tip-from: 0 4px; --tip-to: 0 0; }
+.attach .tip { left: 0; transform-origin: bottom left; }
+.send .tip { left: auto; right: 0; transform-origin: bottom right; }
+.composer-box .send { grid-area: send; }
+.composer textarea {
+  grid-area: text; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0;
+  border: 0; background: transparent; resize: none; outline: none;
+  field-sizing: content; line-height: var(--leading-body-sm);
+}
+/* Typing @ in a room: its agents, over the message box. Placed in the box's own grid cell, so it keeps to the box's left edge and rises as it grows. */
+.menu.mention-menu {
+  position: absolute; grid-area: 1 / 1 / 2 / 2; bottom: calc(100% + 8px); left: max(0px, (100% - var(--thread-width)) / 2);
+  max-width: min(360px, 100%); max-height: min(272px, 40vh); overflow-y: auto; scroll-padding: 6px; /* 6 rows and half of the next */
+  padding: 6px; border-radius: var(--radius-popup); transform-origin: bottom left;
+}
+.mention-menu span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+textarea::placeholder, input::placeholder { color: var(--color-placeholder); opacity: 1; }
+.send {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: var(--color-primary); color: var(--color-primary-ink);
+  transition: background-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+.send:active:not(:disabled) { transform: scale(0.94); }
+.send:disabled { background: var(--color-bg-active); color: var(--color-text-tertiary); }
+/* Send ↔ Stop: one button, both icons stacked; the hidden one turns, shrinks and blurs out. Transitions, so a run that ends mid-swap reverses smoothly. */
+.send-icon { grid-area: 1 / 1; display: inline-grid; }
+.send-icon.stop rect { fill: currentColor; }
+.send[data-busy="true"] .send-icon.arrow { opacity: 0; scale: 0.6; rotate: -90deg; filter: blur(2px); }
+.send:not([data-busy="true"]) .send-icon.stop { opacity: 0; scale: 0.6; rotate: 90deg; filter: blur(2px); }
+/* Not on first paint: a thread opened mid-run just shows Stop. */
+.composer[data-ready="true"] .send-icon {
+  transition: opacity var(--duration-medium) var(--ease-out), scale var(--duration-medium) var(--ease-out),
+    rotate var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
+}
+.attach {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: var(--color-secondary); color: var(--color-text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+@media (hover: hover) { .attach:hover:not(:disabled) { background: var(--color-bg-active); color: var(--color-text); } }
+.attach:disabled { color: var(--color-text-tertiary); }
+
+/* ---------- Activity ---------- */
+.segmented {
+  --i: 0; --n: 3;
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr);
+  padding: 2px; border-radius: var(--radius-md); background: var(--color-secondary);
+}
+.segmented::before {
+  content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px;
+  width: calc((100% - 4px) / var(--n)); border-radius: var(--radius-sm);
+  background: var(--color-surface); box-shadow: var(--shadow-raised);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform var(--duration-medium) var(--ease-drawer);
+}
+.segmented button {
+  position: relative;
+  height: 30px; padding: 0 12px; border-radius: var(--radius-sm);
+  font-size: var(--text-caption); color: var(--color-text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.segmented button[aria-checked="true"] { color: var(--color-text); }
+.activity { width: min(var(--chat-width), 100% - 48px); margin: 0 auto; padding: 24px 0 40px; display: grid; gap: 24px; }
+/* Activity's title sits in the page at title size. */
+.page-head { display: grid; gap: 4px; padding: 0 4px; }
+.page-head h1 {
+  font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title);
+  font-weight: var(--weight-semibold); overflow-wrap: break-word; min-width: 0;
+}
+.group-title { font-size: var(--text-caption); line-height: var(--leading-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); padding: 0 4px 8px; }
+.group { background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 0.5px var(--color-ring); overflow: hidden; }
+[data-theme="dark"] .group { box-shadow: var(--shadow-raised); } /* Grok's dark cards have a solid edge */
+.group > * + * { border-top: 0.5px solid var(--color-divider); }
+.activity-row {
+  width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 12px;
+  padding: 10px 24px 10px 12px; text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.activity-row:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .activity-row:hover { background: var(--color-bg-hover); } }
+.activity-text { display: grid; min-width: 0; }
+.activity-agent { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.activity-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-row time { grid-column: 4; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.tag { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-waiting); }
+[data-tone="danger"] { color: var(--color-danger); }
+[data-tone="waiting"] { color: var(--color-waiting); }
+[data-tone="action"] { color: var(--color-text-accent); } /* yours to do; amber is an agent paused until you answer */
+[data-tone="success"] { color: var(--color-text-success); }
+[data-tone="muted"] { color: var(--color-text-secondary); }
+.empty { text-align: center; padding: 96px 24px; }
+.empty h2 { font-size: var(--text-subhead); line-height: var(--leading-subhead); letter-spacing: var(--tracking-subhead); font-weight: var(--weight-semibold); margin-bottom: 8px; }
+.empty p { color: var(--color-text-secondary); }
+.empty .btn { margin-top: 16px; }
+
+/* Welcome: the main pane when there are no agents. Centred when it fits, scrolls when it doesn't. */
+.welcome {
+  width: min(var(--chat-width), 100% - 48px); min-height: 100%; margin: 0 auto; padding: 40px 0;
+  display: grid; align-content: center; justify-items: center; text-align: center;
+}
+.welcome h1 {
+  margin-top: 20px;
+  font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); font-weight: var(--weight-semibold);
+}
+.welcome-intro { max-width: 34em; margin-top: 8px; color: var(--color-text-secondary); }
+.welcome-grid { width: 100%; margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+/* The li is the card (as .group); the button's hover tints over it, as .activity-row does. */
+.welcome-grid > li { border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: 0 0 0 0.5px var(--color-ring); }
+[data-theme="dark"] .welcome-grid > li { box-shadow: var(--shadow-raised); }
+.welcome-card {
+  width: 100%; height: 100%; display: grid; justify-items: start; align-content: start; gap: 2px;
+  padding: 16px; text-align: left; border-radius: inherit;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) { .welcome-card:hover { background: var(--color-bg-hover); } }
+.welcome-card > :first-child { margin-bottom: 10px; }
+.welcome-plus { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--color-secondary); color: var(--color-text-secondary); }
+.welcome-name { font-weight: var(--weight-semibold); }
+.welcome-desc { font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
+
+/* Sign in: one card in place of the app. Centred when it fits, scrolls when it doesn't. Rises in once, as .sheet does. */
+.signin { min-height: 100vh; padding: 24px 16px; display: grid; place-items: center; background: var(--color-sidebar); }
+.signin-card {
+  width: min(420px, 100%); padding: 32px; border-radius: var(--radius-sheet); background: var(--color-surface); box-shadow: var(--shadow-raised);
+  transition: opacity var(--duration) var(--ease-out), transform var(--duration) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+.signin-brand { display: flex; align-items: center; gap: 12px; font-size: var(--text-body); line-height: var(--leading-body); font-weight: var(--weight-semibold); }
+.signin h1 {
+  margin-top: 28px;
+  font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title); font-weight: var(--weight-semibold);
+}
+.signin-intro { margin-top: 8px; color: var(--color-text-secondary); }
+.signin .notice { margin-top: 20px; }
+.signin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.signin-actions .ink { flex: 1 0 auto; } /* no room beside Try again: it wraps, not squeezes */
+.signin-actions img { margin: 0 3px 1px -3px; } /* up onto the middle of the capitals; left for more room, without moving the label */
+.signin-note { margin-top: 16px; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
+
+/* ---------- Details ----------
+   Grok's panel, matched letter for letter from a 1:1 screenshot (Geist sits ~1px lower in its line than Grok's font,
+   hence the uneven row paddings). Near-white ground like the chat; 16px insets; 15/20 regular headings. */
+.details {
+  min-height: 0; min-width: var(--details-width); overflow-y: auto;
+  background: var(--color-bg);
+  transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-drawer);
+  @starting-style { opacity: 0; transform: translateX(16px); }
+}
+.details[data-closing] { opacity: 0; transform: translateX(16px); transition-duration: var(--duration-fast); pointer-events: none; }
+.details-body { padding: 72px 16px 32px; display: grid; gap: 23px; }
+.identity { display: grid; justify-items: center; gap: 6px; margin-bottom: 3px; text-align: center; } /* 23 + 3 = 26 above the first heading */
+.identity > :first-child { margin-bottom: 9px; } /* 6 gap + 9 = 15 under the avatar */
+.identity > .avatar-zone { justify-self: stretch; display: flex; justify-content: center; } /* Roxie's tracking band (Details.js) */
+.details .avatar-zone .avatar { width: 80px; height: 80px; }
+/* The avatar edits the agent. Only Roxie's drawn shape is the target (as in Grok), not her square box: the button and
+   svg ignore the pointer and her painted parts take it, so :hover and clicks bubble up from them. */
+.avatar-hit { position: relative; display: grid; place-items: center; pointer-events: none; transition: scale var(--duration-fast) var(--ease-out); }
+.avatar-hit .avatar * { pointer-events: visiblePainted; cursor: pointer; }
+.avatar-hit .avatar { transition: filter var(--duration-fast) var(--ease-out); }
+/* A room's square (Details) has no see-through corners, so all of it is the target. Its bubbles fade as the pencil comes in. */
+/* Its fill is see-through, so brightness() barely moves it: it dims by fill instead, to the avatar's 40% worked out as solids. */
+.avatar-hit .side-icon { pointer-events: auto; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out); }
+.avatar-hit .side-icon svg { transition: opacity var(--duration-fast) var(--ease-out); }
+.avatar-pencil { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-dim-ink); opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); }
+/* A small label pill for an icon-only control (Edit agent, Search, New, Details): it waits 400ms (these get clicked
+   often, so it only shows when someone pauses on one), then grows out of
+   the control over 200ms ease-out; it leaves in 150ms. Below the control by default; the control can move it with
+   --tip-from / --tip-to (its hidden and shown translate) plus its own top/left. It clears the sticky chat header. */
+.has-tip { position: relative; }
+.tip {
+  position: absolute; top: calc(100% + 6px); left: 50%; translate: var(--tip-from, -50% -4px); z-index: var(--layer-tip); white-space: nowrap; pointer-events: none;
+  padding: 4px 8px; border-radius: var(--radius-sm); font-size: var(--text-caption); line-height: var(--leading-caption);
+  background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-popover);
+  opacity: 0; scale: 0.96; transform-origin: top center;
+  transition: opacity var(--duration-pop-out) var(--ease-out), scale var(--duration-pop-out) var(--ease-out), translate var(--duration-pop-out) var(--ease-out);
+}
+.avatar-hit { --tip-from: -50% 4px; }
+.avatar-hit .tip { top: auto; bottom: calc(100% + 3px); transform-origin: bottom center; }
+.has-tip:focus-visible > .tip { opacity: 1; scale: 1; translate: var(--tip-to, -50% 0); transition-duration: var(--duration-pop); transition-delay: var(--delay-tip); }
+.avatar-hit:focus-visible .avatar { filter: brightness(0.4); }
+.avatar-hit:focus-visible .side-icon { background: var(--color-dim); }
+.avatar-hit:focus-visible .avatar-pencil { opacity: 1; }
+.avatar-hit:focus-visible .side-icon svg { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .has-tip:hover > .tip { opacity: 1; scale: 1; translate: var(--tip-to, -50% 0); transition-duration: var(--duration-pop); transition-delay: var(--delay-tip); }
+  .avatar-hit:hover .avatar { filter: brightness(0.4); }   /* Grok dims to about 35–40% */
+  .avatar-hit:hover .side-icon { background: var(--color-dim); }
+  .avatar-hit:hover .avatar-pencil { opacity: 1; }
+  .avatar-hit:hover .side-icon svg { opacity: 0; }
+}
+.has-tip[aria-expanded="true"] > .tip { opacity: 0; transition-delay: 0s; } /* its menu opens where the tip was */
+.avatar-hit:active { scale: 0.97; }
+.identity h3 { font-size: 20px; line-height: 24px; letter-spacing: var(--tracking-subhead); font-weight: var(--weight-regular); }
+.description { color: var(--color-text-secondary); }
+.details .group-title {
+  font-size: var(--text-body-sm); line-height: var(--leading-body-sm); font-weight: var(--weight-regular); padding: 0 14px 11.5px;
+}
+.details .group { border-radius: var(--radius-xl); }
+.details .group > * { display: flex; align-items: center; gap: 10px; padding: 14px 14px 16px; } /* one line: 50 tall */
+.details .group > li:has(> :is(.avatar, .person)) { padding-block: 12px 14px; } /* a room's agents: 24px avatar, still 50 */
+.details .group svg { color: var(--color-text-secondary); flex: none; }
+.details .group > * > svg:not(.avatar) { width: 20px; height: 20px; }
+.details .handle { flex: none; max-width: 50%; white-space: normal; overflow-wrap: anywhere; text-align: right; } /* a very long @handle wraps instead of widening the panel */
+.details .folders > li { overflow-wrap: anywhere; } /* a long folder name wraps instead of pushing its access label out */
+/* Schedule: one routine row, like Grok's. The whole row is the switch's label. */
+.details .group > .routine { cursor: pointer; padding: 10px 14px 13px; } /* two lines: 63 tall */
+.details .routine .toggle-text { gap: 0; } /* Grok's two lines sit 20 apart */
+.routine-sub { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); color: var(--color-text-secondary); }
+.details .instructions { display: block; padding: 14px 14px 16px; white-space: pre-wrap; color: var(--color-text-secondary); }
+.push { margin-left: auto; white-space: nowrap; } /* a trailing label ("Read and write", "Agent") stays on one line */
+
+/* ---------- Sheet (dialog) ---------- */
+dialog { padding: 0; border: 0; color: var(--color-text); }
+.sheet {
+  width: min(560px, 100vw - 32px); max-height: min(780px, 100vh - 32px);
+  border-radius: var(--radius-sheet); background: var(--color-surface); box-shadow: var(--shadow-popover);
+  opacity: 1; transform: none;
+  transition: opacity var(--duration) var(--ease-out), transform var(--duration) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+.sheet[data-closing] { opacity: 0; transform: translateY(4px) scale(0.99); transition-duration: var(--duration-fast); }
+.sheet[data-closing]::backdrop { opacity: 0; transition-duration: var(--duration-fast); }
+.sheet::backdrop {
+  background: var(--color-backdrop);
+  transition: opacity var(--duration) var(--ease-out);
+  @starting-style { opacity: 0; }
+}
+/* Create an agent → settings card: the picker's backdrop goes at once and the settings card's starts dark,
+   so the dim holds steady while the picker fades under the rising card. */
+.sheet[data-closing="handoff"]::backdrop { opacity: 0; transition: none; }
+.sheet[data-handoff]::backdrop { @starting-style { opacity: 1; } }
+/* Create an agent: the settings card's width, so the handoff swaps cards of one footprint. */
+.start-picker { width: min(820px, 100vw - 32px); overflow-y: auto; }
+:is(.start-picker, .settings, .update) .sheet-head .icon-btn { margin-left: auto; margin-right: -8px; }
+.start-body { display: grid; gap: 20px; padding: 0 var(--inset-sheet) 24px; }
+.start-body .section-intro { margin-top: -12px; }
+.start-body .welcome-grid { margin-top: 0; }
+.btn.danger { background: var(--color-danger); color: var(--color-danger-ink); }
+@media (hover: hover) { .btn.danger:hover:not(:disabled) { background: var(--color-danger-hover); } }
+/* Delete confirmation: a small yes/no card, so it grows in quicker than the form sheets and from the center (it's a modal). */
+.sheet.confirm {
+  width: min(340px, 100vw - 32px); padding: 24px 20px 20px;
+  justify-items: center; gap: 6px; text-align: center;
+  transition-duration: var(--duration-pop);
+  @starting-style { opacity: 0; transform: scale(0.96); }
+}
+/* [open] only: an author display would override the browser's hidden state for a closed dialog. */
+.sheet.confirm[open] { display: grid; }
+.sheet.confirm[data-closing] { transition-duration: var(--duration-fast); }
+.confirm h2 { font-size: var(--text-subhead); line-height: var(--leading-subhead); letter-spacing: var(--tracking-subhead); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.confirm p { color: var(--color-text-secondary); text-wrap: balance; }
+.confirm-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+/* Update available: opens by itself over the sign-in card, so it waits for that one to settle. Wider than it, so their sides don't line up. */
+.sheet.update { width: min(460px, 100vw - 32px); overflow-y: auto; }
+.update h2 { outline: none; }
+.sheet.update:not([data-closing]), .sheet.update:not([data-closing])::backdrop { transition-delay: 400ms; }
+.update .sheet-body { padding-bottom: 20px; }
+.update-text { margin-top: 4px; color: var(--color-text-secondary); }
+.sheet form { display: flex; flex-direction: column; max-height: inherit; }
+.sheet-head { display: flex; align-items: center; gap: 12px; padding: 20px var(--inset-sheet) 16px; }
+.sheet-head h2 { font-size: var(--text-subhead); line-height: var(--leading-subhead); letter-spacing: var(--tracking-subhead); font-weight: var(--weight-semibold); }
+.sheet-body { overflow-y: auto; padding: 4px var(--inset-sheet) 8px; display: grid; gap: 16px; }
+.sheet-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px var(--inset-sheet) 20px; border-top: 0.5px solid var(--color-divider); }
+.field { display: grid; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.field > :is(label, legend), .field-label { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); padding: 0; margin-bottom: 6px; }
+.field > label, .field-label { margin-bottom: 0; }
+.field-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 12px; }
+.field input:not([type="radio"], [type="checkbox"]), .field .picker-trigger, .field textarea {
+  width: 100%; min-height: 40px; padding: 0 12px;
+  border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-field);
+  transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+.field textarea { padding: 8px 12px; resize: vertical; line-height: var(--leading-body-sm); }
+.field :is(input, .picker-trigger, textarea):focus-visible { outline: none; border-color: var(--color-focus); box-shadow: var(--ring-focus); }
+.field :is(input, .picker-trigger):disabled { opacity: var(--opacity-disabled); }
+.field [aria-invalid="true"], .field [aria-invalid="true"]:focus-visible { border-color: var(--color-danger); }
+.field [aria-invalid="true"]:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 24%, transparent); }
+.field-error {
+  font-size: var(--text-caption); color: var(--color-danger);
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(-2px); }
+}
+/* Schedule: day toggles, then How often / From / Until. Turning off every day dims the row as one piece. */
+.day-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.day-row button {
+  height: 40px; border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-field);
+  font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary);
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-out);
+}
+.day-row button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+.day-row button:active { transform: scale(0.97); }
+.day-row button:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+@media (hover: hover) and (pointer: fine) {
+  .day-row button[aria-pressed="false"]:hover { background: var(--color-secondary); color: var(--color-text); }
+}
+.schedule-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); margin-top: 6px; transition: opacity var(--duration-medium) var(--ease-out); }
+.schedule-row[data-off] { opacity: var(--opacity-disabled); }
+.schedule-row .picker-trigger:disabled { opacity: 1; }
+.field-hint {
+  font-size: var(--text-caption); color: var(--color-text-secondary);
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  @starting-style { opacity: 0; transform: translateY(-2px); }
+}
+/* Pickers (Picker.js): How often, From and Until. App-drawn, so macOS and Windows match. The trigger is a field;
+   the popup is the right-click .menu shell, opened as a popover so the sheet can't clip it. */
+.field .picker-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+.picker-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.picker-trigger svg { flex: none; color: var(--color-text-secondary); }
+.field .picker-trigger[aria-expanded="true"] { border-color: var(--color-focus); }
+.picker-pop { position: fixed; inset: auto; margin: 0; border: 0; color: inherit; overflow: visible; } /* undo the [popover] UA box */
+.menu .menu-item span.picker-check { display: inline-grid; width: 16px; flex: none; } /* beats the later .menu-item span:first-of-type */
+.menu-item span.picker-check + span { flex: 1; white-space: nowrap; }
+.time-pop { padding: 6px; }
+.time-cols { display: grid; grid-template-columns: 52px 52px 56px; }
+.time-col { position: relative; max-height: 232px; overflow-y: auto; scrollbar-width: none; display: grid; align-content: start; gap: 2px; padding: 0 4px; }
+.time-col::-webkit-scrollbar { display: none; }
+.time-col + .time-col { border-left: 0.5px solid var(--color-divider); }
+/* Fade the scrolling columns at both ends, so there's visibly more above and below. */
+.time-col[data-scroll] { padding-block: 12px; mask-image: linear-gradient(transparent, black 24px, black calc(100% - 24px), transparent); }
+.time-opt {
+  position: relative; height: 36px; display: grid; place-items: center; border-radius: var(--radius-sm); outline: none; cursor: default;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+.time-opt[aria-selected="true"] { background: var(--color-accent); color: var(--color-accent-ink); font-weight: var(--weight-semibold); }
+.time-opt[aria-disabled="true"] { color: var(--color-text-tertiary); }
+.time-opt:focus-visible { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px color-mix(in srgb, var(--color-focus) 60%, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .time-opt:not([aria-selected="true"], [aria-disabled="true"]):hover { background: var(--color-secondary); }
+}
+/* Icon + color picker: one group like Data sources; tiles fill equal columns so both rows span the width.
+   The selection takes the chosen tint (--tint from .appearance[data-tint]). */
+.appearance { padding: 4px; }
+.icon-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.icon-choice, .tint-choice { position: relative; display: grid; place-items: center; cursor: pointer; border-radius: var(--radius-sm); }
+.icon-choice { height: 68px; transition: background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+.icon-choice input, .tint-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.icon-choice:has(:checked) { background: color-mix(in srgb, var(--tint) 12%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tint) 64%, transparent); }
+@media (hover: hover) { .icon-choice:not(:has(:checked)):hover, .tint-choice:hover { background: var(--color-bg-hover); } }
+.icon-choice:has(:focus-visible), .tint-choice:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+/* Each Roxie plays its own small move when picked with a pointer (arrow keys skip it via :focus-visible).
+   Only parts without a transform attribute move: CSS transforms would replace fit()'s placement.
+   view-box origins are in the icon's 40×40 units (src/agent-icons.js). */
+@media (prefers-reduced-motion: no-preference) {
+.icon-grid[data-picked] .icon-choice:has(:checked:not(:focus-visible)) .avatar {
+  --pick: 640ms var(--ease-standard);
+  &[data-icon="classic"] :is(.gear, .gear-shade, .logo) { transform-box: view-box; transform-origin: 8px 20px; animation: hat-tip var(--pick); }
+  &[data-icon="backwards"] > .lean > .gear-shade { transform-box: view-box; transform-origin: 27px 12.5px; animation: flick 560ms var(--ease-standard); }
+  &[data-icon="astronaut"] > .lean > g[transform] > * { animation: inner-bob 800ms var(--ease-standard); }
+  &[data-icon="jetpack"] { animation: float var(--pick); & > .lean > :is(.flame, .star) { transform-box: fill-box; transform-origin: top; animation: thrust var(--pick); } }
+  &[data-icon="meteor"] { animation: dart var(--pick); & .trail { transform-box: view-box; transform-origin: 24px 29px; animation: streak var(--pick); } }
+  &[data-icon="ringed"] .line { transform-box: view-box; transform-origin: 20px 28px; animation: sway 720ms var(--ease-standard); }
+  &[data-icon="satellite"] {
+    & > .lean > rect.gear { transform-box: fill-box; transform-origin: center; animation: panel-turn var(--pick); }
+    & .panel-line { animation: fade-dip var(--pick); }
+    & > .lean > circle.gear { transform-box: fill-box; transform-origin: center; animation: beacon var(--pick); }
+  }
+  &[data-icon="shades"] :is(.dark, .device-line, .glint) { animation: peek 900ms var(--ease-standard); }
+  &[data-icon="headset"] { transform-origin: 50% 85%; animation: bop 720ms var(--ease-standard); }
+  &[data-icon="hardhat"] :is(.gear, .gear-shade) { animation: thunk 560ms var(--ease-standard); }
+  &[data-icon="moonlet"] > .lean > :not([transform]) { transform-box: view-box; transform-origin: 17.5px 24.5px; animation: orbit-swing 760ms var(--ease-standard); }
+  &[data-icon="wizard"] {
+    & :is(.gear, .gear-shade) { transform-box: view-box; transform-origin: 20px 20.6px; animation: sway var(--pick); }
+    & .star { transform-box: fill-box; transform-origin: center; animation: twinkle var(--pick); }
+    & .star + .star { animation-delay: 90ms; }
+  }
+}
+}
+@keyframes hat-tip { 35%, 55% { translate: 0 -2.5px; rotate: -9deg; } }
+@keyframes flick { 25% { rotate: -28deg; } 50% { rotate: 6deg; } 70% { rotate: 0deg; } }
+@keyframes float { 45% { translate: 0 -4px; } }
+@keyframes inner-bob { 40% { translate: 0 -3px; } 70% { translate: 0 0.8px; } }
+@keyframes thrust { 30%, 55% { scale: 1 1.5; } }
+@keyframes dart { 30% { translate: -3px -2px; } }
+@keyframes streak { 30% { scale: 1.3; opacity: 0.6; } }
+@keyframes sway { 30% { rotate: -10deg; } 65% { rotate: 5deg; } }
+@keyframes panel-turn { 45% { scale: 0.15 1; } }
+@keyframes fade-dip { 45% { opacity: 0; } }
+@keyframes beacon { 30% { scale: 1.6; } }
+@keyframes peek { 25%, 60% { translate: 0 2.2px; } }
+@keyframes bop { 25% { rotate: -5deg; } 50% { rotate: 4deg; } 75% { rotate: -2deg; } }
+@keyframes thunk { 35% { translate: 0 -3px; } 60% { translate: 0 0.6px; } 75% { translate: 0 0; } }
+@keyframes orbit-swing { 40% { rotate: -16deg; } 75% { rotate: 3deg; } }
+@keyframes twinkle { 40% { scale: 1.6; rotate: 72deg; } }
+.tint-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 4px; padding-top: 4px; border-top: 0.5px solid var(--color-divider); }
+.tint-choice { height: 40px; transition: background-color var(--duration-fast) var(--ease-standard); }
+.tint-choice span[data-tint] { width: 22px; height: 22px; border-radius: 50%; background: var(--tint); transition: box-shadow var(--duration-fast) var(--ease-standard); }
+.tint-choice:has(:checked) span[data-tint] { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--tint); }
+.checks label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
+/* Own checkbox: the native check is too heavy and can't be thinned. A 1.5 stroke matches SF Symbols' regular checkmark. */
+.checks input {
+  appearance: none; flex: none; width: 16px; height: 16px; margin: 0;
+  border: 1px solid var(--color-text-tertiary); border-radius: var(--radius-xs);
+  background: var(--color-field) no-repeat center / 12px;
+  transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+.checks input:checked {
+  border-color: var(--color-accent); background-color: var(--color-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3 4.9 8.6 9.4 3.6' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Room card (RoomSheet.js): the facilitator is built in, so its first row is greyed and read-only; its model sits
+   beneath in the same box, a setting of the facilitator rather than a field of its own. */
+.checks label .avatar { flex: none; }
+.facilitator > * { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.facilitator-id { background: var(--color-secondary); color: var(--color-text-secondary); }
+.facilitator-id .side-icon.big { background: var(--color-surface); }
+.facilitator .row-select { margin: 0 0 0 auto; } /* .field resets margin, so .push alone loses */
+.sheet-foot .btn.danger { margin-right: auto; } /* Delete room sits alone on the left, away from Save */
+.field.hop-field input { width: 96px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Settings card (SettingsSheet.js) ---------- */
+.settings .sheet-body { gap: 24px; padding-bottom: 24px; }
+.settings .card-section > .btn { justify-self: start; }
+.settings .card-section > .field, .settings .field + .callout { margin-top: 6px; } /* 16px between fields, as in the room card */
+.settings label:has(.push) { display: flex; }
+.settings label .push { font-weight: var(--weight-regular); }
+.settings .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.black-dot { width: 12px; height: 12px; border: 1px solid transparent; border-radius: 50%; background: var(--color-bubble-user-sheen) border-box; } /* the border is a ring in Windows contrast themes, which drop the fill */
+.settings .field input[readonly] { background: var(--color-secondary); color: var(--color-text-secondary); text-overflow: ellipsis; }
+.account { flex-wrap: wrap; } /* narrow windows: the buttons drop below the name */
+.account .source-text { flex-basis: 180px; }
+.account .field-hint { display: flex; align-items: center; gap: 4px; line-height: var(--leading-caption); } /* the email's line height */
+.account .field-hint:has(svg) { color: var(--color-text-success); } /* verified: the only state with a check */
+.account .field-hint svg { flex: none; }
+.account .source-desc { overflow-wrap: anywhere; }
+.account-actions { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Guided tour (Tour.js) ----------
+   One card on top of everything. In a wide window it sits 24px right of the card it has opened: New agent (820px) and the
+   tour card (340px) are centred as a pair, and Settings (560px) moves to the same 24px. Its own spot never changes, so Next
+   stays under the pointer; longer text grows upward. */
+.sheet.tour { width: min(340px, 100vw - 32px); padding: 12px 20px 20px; overflow-y: auto; }
+.tour:not([data-place="center"])::backdrop { opacity: 0; } /* the card it opened brings its own dim */
+.tour[data-place="under"] { inset: calc(anchor(bottom) + 14px) auto auto max(16px, anchor(left)); margin: 0; position-anchor: --tour; }
+.tour[data-place="beside"] { inset: auto calc(50vw - 592px) max(16px, 50vh - 160px) auto; margin: 0; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.tour-top .btn { margin-right: -12px; padding: 0 12px; }
+.tour h2 { outline: none; font-size: var(--text-body); line-height: var(--leading-body); letter-spacing: var(--tracking-body); font-weight: var(--weight-semibold); }
+.tour-text { margin-top: 4px; transition: opacity var(--duration-pop) var(--ease-out), translate var(--duration-pop) var(--ease-out); @starting-style { opacity: 0; translate: 0 6px; } } /* as .card-page-inner */
+.tour-text p { margin-top: 10px; color: var(--color-text-secondary); text-wrap: pretty; }
+.tour strong { font-weight: var(--weight-semibold); color: var(--color-text); }
+.tour-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+/* The part it covers. The outline fades in as focus rings do, and takes the part's own corners. Several stacked parts of an
+   agent page share one, drawn from the first's top to the last's bottom. */
+[data-tour] { scroll-margin: 12px; }
+:where([data-tour]) { border-radius: var(--radius-md); }
+[data-tour="only"], .card-page-inner:has(> [data-tour="first"])::after {
+  outline: 2px solid var(--color-focus); outline-offset: 6px; animation: tour-outline var(--duration-fast) var(--ease-standard);
+}
+:is([data-tour="only"], [data-tour="first"]) { anchor-name: --tour; }
+[data-tour="last"] { anchor-name: --tour-last; }
+.card-page-inner:has(> [data-tour="first"]) {
+  position: relative;
+  &::after { content: ""; position: absolute; inset: anchor(--tour top) 0 anchor(--tour-last bottom); border-radius: var(--radius-md); pointer-events: none; }
+}
+@keyframes tour-outline { from { outline-color: transparent; } }
+.app[data-tour-on] > .settings .sheet-body { padding-top: 12px; } /* room for the outline above Account */
+.app[data-tour-on] > .sheet:not(.tour) { translate: var(--tour-shift, -182px) 0; }
+.sheet.settings { --tour-shift: -52px; }
+/* The pane that scrolls the page under it (Tour.js). Its own scrollbar is see-through: the one you see and drag is the page's. */
+.tour-scroll {
+  position: fixed; inset: auto; margin: 0; border: 0; padding: 0; background: none; /* undo the [popover] UA box */
+  overflow-y: auto; scrollbar-gutter: stable; scrollbar-color: transparent transparent;
+}
+.tour-scroll:focus-visible { outline-offset: -2px; border-radius: var(--radius-sheet); }
+.app[data-tour-on] .agent-card .manifest { max-height: none; } /* a scroll box inside the page would be out of reach */
+@media (max-width: 1219px) { /* too narrow for both side by side: the tour card goes underneath */
+  .app[data-tour-on] > .sheet:not(.tour) { translate: none; margin-top: 16px; max-height: calc(100vh - 292px); }
+  .app[data-tour-on] > .agent-card { height: calc(100vh - 292px); }
+  .tour[data-place="beside"] { inset: auto 0 16px; margin: 0 auto; width: min(560px, 100vw - 32px); max-height: 244px; } /* wider, so the longest text fits */
+}
+/* Create an agent ↔ New agent: the dim holds steady while one card gives way to the other. The new card opens one frame
+   after the old one goes (useSheet), and the tour's own dim fills that frame. */
+.app[data-tour-on="swap"] > .tour::backdrop { transition: none; }
+.app[data-tour-on="swap"]:not(:has(> .sheet[open]:not(.tour))) > .tour::backdrop { opacity: 1; }
+.sheet[data-closing="hold"]::backdrop { opacity: 1; }
+.app[data-tour-on="swap"] > .sheet:not(.tour)::backdrop { @starting-style { opacity: 1; } }
+
+/* ---------- Agent card (AgentSheet.js): a nav column of pages beside one page at a time ----------
+   Fixed size, so switching pages never resizes the card. The nav is the sidebar in miniature. */
+.agent-card { width: min(820px, 100vw - 32px); height: min(680px, 100vh - 32px); max-height: none; }
+.agent-card form { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100%; max-height: none; }
+.card-nav {
+  grid-row: 1 / -1; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto;
+  padding: 20px 8px 12px; background: var(--color-sidebar); color: var(--color-text);
+  border-right: 0.5px solid var(--color-border);
+}
+.card-nav h2 { padding: 0 10px; font-size: var(--text-body); line-height: var(--leading-body); letter-spacing: var(--tracking-body); font-weight: var(--weight-semibold); }
+.card-tabs { position: relative; display: grid; gap: 2px; }
+.card-tabs [role="tab"] {
+  position: relative; height: 38px; padding: 0 10px; border-radius: var(--radius-md); text-align: left; white-space: nowrap;
+  display: flex; align-items: center; gap: 10px;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.card-tabs [role="tab"] svg { flex: none; color: var(--color-text-secondary); transition: color var(--duration-fast) var(--ease-out); }
+.card-tabs [role="tab"][aria-selected="true"] svg { color: var(--color-text); }
+.card-tabs [role="tab"]:focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .card-tabs [role="tab"][aria-selected="false"]:hover { background: var(--color-sidebar-hover); } }
+/* One highlight that slides to the picked page (38px row + 2px gap), like the segmented control's thumb.
+   Arrow keys move it instantly: keyboard actions don't animate. */
+.nav-indicator {
+  position: absolute; top: 0; left: 0; right: 0; height: 38px; border-radius: var(--radius-md);
+  background: var(--color-sidebar-selected);
+  transform: translateY(calc(var(--i) * 40px));
+  transition: transform var(--duration-medium) var(--ease-out);
+}
+.card-tabs[data-instant] :is(.nav-indicator, svg) { transition: none; }
+/* The scrollbar's lane is always kept and comes out of the right padding (--gutter, measured in AgentSheet.js),
+   so the page never shifts when it starts to scroll. */
+.card-page { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 24px calc(28px - var(--gutter, 0px)) 28px 28px; }
+/* Each page is keyed, so it fades and rises in on arrival. No exit: input is never held up. */
+.card-page-inner {
+  display: grid; gap: 20px; align-content: start;
+  transition: opacity var(--duration-pop) var(--ease-out), translate var(--duration-pop) var(--ease-out);
+  @starting-style { opacity: 0; translate: 0 6px; }
+}
+.card-page[data-instant] .card-page-inner { transition: none; }
+/* The page heading is a section heading (.card-section, .section-title, .section-intro), so every heading in the card is
+   one size and sits the same distance from what follows: 10px, a section's gap, not the page's 20px. */
+.card-page-head { margin-bottom: -10px; }
+.agent-card .sheet-foot { grid-column: 2; }
+.card-section { display: grid; gap: 10px; }
+/* Delete this agent: last on Advanced, in the same row card as the Memory toggle, outlined in the danger red.
+   Text on the left (what goes, then what stays), the button on the right at its own width. */
+.danger-zone {
+  display: flex; align-items: center; gap: 16px; padding: var(--inset-row);
+  background: var(--color-surface); border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-danger) 55%, transparent);
+}
+.danger-text { flex: 1; min-width: 0; display: grid; gap: 6px; } /* 6px title to text, as under the other section titles */
+.danger-text .section-intro { margin-top: 0; display: grid; gap: 6px; }
+.danger-zone .btn { flex: none; }
+.section-title { font-size: var(--text-body-sm); line-height: var(--leading-body-sm); font-weight: var(--weight-semibold); }
+.section-intro { margin-top: -4px; font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.field-row.halves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+/* Fields that stop applying (summarizing off) dim as one piece, like the schedule row. */
+.dims { transition: opacity var(--duration-medium) var(--ease-out); }
+.dims[data-off] { opacity: var(--opacity-disabled); }
+.dims :disabled { opacity: 1; }
+
+/* Toggle row: label and hint on the left, a pill switch on the right, in a group card. */
+.toggle-row {
+  display: flex; align-items: center; gap: 16px; padding: var(--inset-row);
+  background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 0.5px var(--color-ring);
+}
+.toggle-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.toggle-text label { cursor: pointer; }
+.switch {
+  appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 0;
+  border-radius: var(--radius-full); background: var(--color-bg-active); cursor: pointer;
+  transition: background-color var(--duration-switch) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+}
+/* The thumb stretches 3px while pressed, toward where it will go, then slides over. Scale from the trailing edge,
+   not width, so the press never lays out. */
+.switch::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--radius-full);
+  background: var(--color-thumb); box-shadow: var(--shadow-thumb);
+  transform-origin: left center;
+  transition: translate var(--duration-switch) var(--ease-out), scale var(--duration-switch) var(--ease-out);
+}
+.switch:checked { background: var(--color-accent); }
+.switch:checked::before { translate: 14px 0; transform-origin: right center; }
+.switch:active::before { scale: 1.1875 1; }
+.switch:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+
+/* Callout: shaped like .notice, in the accent color instead of red. */
+.callout {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.callout > svg { color: var(--color-text-accent); flex: none; margin-top: 2px; }
+.callout p { flex: 1; }
+.callout strong { font-weight: var(--weight-semibold); }
+
+/* General: the agent's Roxie with a pencil badge that opens the icon picker. */
+/* The circle takes the agent's color, as the picked tile does in the icon picker. */
+.avatar-edit {
+  position: relative; justify-self: start; width: 88px; height: 88px; border-radius: 50%;
+  display: grid; place-items: center; background: color-mix(in srgb, var(--tint) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 28%, transparent);
+  transition: background-color var(--duration-medium) var(--ease-out), box-shadow var(--duration-medium) var(--ease-out);
+}
+/* Keyed by icon and color: a new pick fades in through a slight blur, so the swap reads as one change. */
+.avatar-swap {
+  display: grid; /* not block: no text line around the icon, so it centers instead of sitting 2.5px high */
+  transition: opacity var(--duration-pop) var(--ease-out), scale var(--duration-pop) var(--ease-out), filter var(--duration-pop) var(--ease-out);
+  @starting-style { opacity: 0; scale: 0.96; filter: blur(2px); }
+}
+.avatar-badge {
+  --tip-from: -4px -50%; --tip-to: 0 -50%;
+  position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--color-surface); color: var(--color-text-secondary); box-shadow: var(--shadow-raised);
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+}
+.avatar-badge:active { scale: 0.95; }
+.avatar-badge .tip { top: 50%; left: calc(100% + 8px); transform-origin: left center; } /* in the empty space beside it: below is the Name label */
+.avatar-badge[aria-expanded="true"] { color: var(--color-text); }
+@media (hover: hover) and (pointer: fine) {
+  .avatar-badge:hover { color: var(--color-text); background: color-mix(in srgb, var(--color-surface) 94%, var(--color-text)); }
+}
+.icon-pop { width: min(420px, 100vw - 16px); padding: 4px; }
+/* Data sources and folders: list rows in group cards. */
+.source-list > li { display: flex; align-items: center; gap: 10px; }
+.source-head { padding: 10px 12px; }
+.source-head .source-name { font-weight: var(--weight-semibold); }
+/* Checkbox and icon sit in the middle of the row (.checks label centers them). The checkbox gets a 28px column,
+   the width of an icon tile, so it centers under the Microsoft 365 cloud and every row on the page shares one grid. */
+.source-row label { flex: 1; min-width: 0; }
+.source-row label > input { margin: 0 6px; }
+.source-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.source-desc { font-size: var(--text-caption); line-height: var(--leading-caption); color: var(--color-text-secondary); }
+.folder-list .source-desc { overflow-wrap: anywhere; } /* a long path has no spaces to break at */
+.row-select { flex: none; width: auto; min-width: 160px; margin-right: 12px; } /* grows for a long label instead of spilling out of its row */
+.row-select .picker-trigger { border-radius: var(--radius-full); padding: 0 12px 0 14px; } /* in-row dropdowns are pills, like the sheet buttons */
+.row-select.read-only { width: auto; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.folder-list > li { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; }
+.folder-list .row-select { margin-right: 0; }
+/* The tip goes beside the button: above or below, the card or the page's scroll edge would cut it off. */
+.folder-list { --tip-from: 4px -50%; --tip-to: 0 -50%; }
+.folder-list .tip { top: 50%; left: auto; right: calc(100% + 6px); transform-origin: right center; }
+.folder-empty {
+  display: grid; place-items: center; min-height: 72px;
+  border: 1px dashed var(--color-border); border-radius: var(--radius-lg); color: var(--color-text-secondary);
+}
+/* Content that appears in place (access dropdowns, a new folder, the schedule pickers) eases in. */
+:is(.reveal, .row-select, .folder-list > li, .folder-list, .folder-empty) {
+  transition: opacity var(--duration-medium) var(--ease-out), translate var(--duration-medium) var(--ease-out);
+  @starting-style { opacity: 0; translate: 0 -4px; }
+}
+/* Skills folder (Instructions page): a path row like the Folders header, and the skills it holds in a group card. */
+.skills-folder { grid-template-columns: minmax(0, 1fr); } /* lets a long path end in … instead of widening the page */
+.folder-path { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: var(--text-body-sm); }
+.folder-path svg { flex: none; color: var(--color-text-secondary); }
+.folder-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Mono only for a real path: the empty state is a sentence, so it reads in the UI font like every other hint. */
+.folder-path[data-empty] { font-family: inherit; color: var(--color-text-secondary); }
+/* A new path fades in through a slight blur; the button's Choose / Reading… label swaps like Stop / Resume (.btn has the transition). */
+.folder-path {
+  transition: opacity var(--duration-pop) var(--ease-out), filter var(--duration-pop) var(--ease-out);
+  @starting-style { opacity: 0; filter: blur(2px); }
+}
+.skills-folder .btn.swap { @starting-style { opacity: 0; filter: blur(2px); } }
+.skill-list { margin-top: 6px; } /* 16px under the hint, like the rows above it */
+/* Skills fill in one after another, 40ms apart (--n caps at 8), so a big folder never lags. */
+.skill-list > li {
+  display: grid; gap: 2px; padding: var(--inset-row); overflow-wrap: anywhere; /* spaced like .toggle-row, the card above */
+  transition: opacity var(--duration-medium) var(--ease-out), translate var(--duration-medium) var(--ease-out);
+  transition-delay: calc(var(--n) * 40ms);
+  @starting-style { opacity: 0; translate: 0 4px; }
+}
+.manifest {
+  margin: 0; padding: 12px; max-height: 280px; overflow: auto; white-space: pre;
+  border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-field);
+  font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.5; color: var(--color-text-secondary);
+}
+.manifest:focus-visible { outline: none; border-color: var(--color-focus); box-shadow: var(--ring-focus); }
+
+@media (max-width: 640px) {
+  .agent-card form { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .card-nav { grid-row: auto; gap: 8px; padding: 16px 12px 8px; overflow: visible; border-right: 0; border-bottom: 0.5px solid var(--color-border); }
+  .card-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .card-tabs [role="tab"] { flex: none; }
+  .card-tabs [role="tab"][aria-selected="true"] { background: var(--color-sidebar-selected); }
+  .nav-indicator { display: none; }
+  .agent-card .sheet-foot { grid-column: 1; }
+  .card-page { padding: 18px calc(16px - var(--gutter, 0px)) 24px 16px; }
+  .field-row.halves { grid-template-columns: minmax(0, 1fr); }
+  .danger-zone { flex-direction: column; align-items: flex-start; }
+}
+
+/* ---------- Command bar: short fade and a slight scale, no travel, since it's opened from the keyboard many times a day ---------- */
+.palette {
+  width: min(600px, 100vw - 32px); margin: auto;
+  border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-popover); overflow: hidden;
+}
+/* A 2% scale makes the short fade readable. */
+.palette { transition: opacity var(--duration-palette) var(--ease-out), scale var(--duration-palette) var(--ease-out); @starting-style { opacity: 0; scale: 0.98; } }
+.palette::backdrop { transition: opacity var(--duration-palette) var(--ease-out); @starting-style { opacity: 0; } }
+.palette::backdrop { background: color-mix(in srgb, var(--color-backdrop) 50%, transparent); }
+.palette[data-closing] { opacity: 0; scale: 0.98; pointer-events: none; transition-duration: var(--duration-palette-out); }
+.palette[data-closing]::backdrop { opacity: 0; transition-duration: var(--duration-palette-out); }
+.palette-input { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; color: var(--color-text-secondary); border-bottom: 0.5px solid var(--color-divider); }
+.palette-input input {
+  flex: 1; height: 100%; border: 0; background: transparent; outline: none; color: var(--color-text);
+  font-size: var(--text-body); letter-spacing: var(--tracking-body);
+}
+/* A fixed height, not a max: the card is centered, so if it shrank with its results the search box would jump as you type.
+   88px = the 52px search box + the 36px the browser keeps clear around a dialog. */
+.palette-list { height: min(360px, 100vh - 88px); overflow-y: auto; padding: 6px; }
+.palette-group { padding: 10px 10px 4px; font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
+.palette-item { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: var(--radius-md); cursor: pointer; }
+.palette-item span:nth-child(2) { flex: 1; }
+.palette-item[aria-selected="true"] { background: var(--color-accent); color: var(--color-accent-ink); }
+.palette-item[aria-selected="true"] :is(.side-icon, .side-meta) { color: inherit; }
+.palette-empty { padding: 24px; text-align: center; color: var(--color-text-secondary); }
+
+/* ---------- Context menu: right-click an agent. Quick grow from the pointer corner, quicker fade out ---------- */
+.menu {
+  position: fixed; z-index: var(--layer-menu); min-width: 200px; padding: 4px;
+  border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-popover);
+  outline: none;
+  transition: opacity var(--duration-fast) var(--ease-out), scale var(--duration-fast) var(--ease-out);
+  @starting-style { opacity: 0; scale: 0.97; }
+}
+.menu[data-closing] { opacity: 0; pointer-events: none; transition-duration: var(--duration-menu-out); }
+.menu-item {
+  width: 100%; height: 34px; padding: 0 10px; gap: 10px;
+  display: flex; align-items: center; text-align: left;
+  border-radius: var(--radius-sm); outline: none;
+}
+.menu-item span:first-of-type { flex: 1; }
+.menu-item svg { flex: none; color: var(--color-text-secondary); }
+.menu-item:focus { background: var(--color-accent); color: var(--color-accent-ink); }
+.menu-item:focus svg { color: inherit; }
+.menu-item[data-tone="danger"] svg { color: inherit; }
+.menu-item[data-tone="danger"]:focus { background: color-mix(in srgb, var(--color-danger) 8%, transparent); color: var(--color-danger); }
+.menu-item:disabled { color: var(--color-text-tertiary); }
+.menu-item:disabled svg { color: inherit; }
+.menu-hint { font-size: var(--text-caption); }
+.menu-sep { height: 0.5px; margin: 4px 10px; background: var(--color-divider); }
+
+/* ---------- Find bar (FindBar.js) ----------
+   A menu under the chat header, at the right. Placed in the chat's own grid cell, so it moves with it as Details opens and closes. */
+.menu.find {
+  position: absolute; grid-area: 1 / 2 / 2 / 3; top: calc(var(--toolbar-height) + 8px); right: 20px;
+  width: min(360px, 100% - 40px); padding: 6px 6px 6px 12px; display: flex; align-items: center; gap: 4px;
+  border-radius: var(--radius-xl); box-shadow: var(--shadow-find); transform-origin: top right;
+}
+.app:not(:has(.toolbar)) .menu.find { top: 15px; } /* Activity and Welcome have no header */
+.find > svg { flex: none; margin-right: 4px; color: var(--color-text-secondary); }
+.find input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; background: transparent; outline: none; }
+.find-count { flex: none; margin: 0 4px; font-size: var(--text-caption); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.find .icon-btn:disabled { opacity: var(--opacity-disabled); pointer-events: none; }
+
+/* ---------- Details beside the chat ----------
+   Edge to edge with the chat, split by Grok's seam, a crisp 1px (Details' inset left edge). The narrow-window
+   overlay below swaps it for the popover shadow. */
+.details { box-shadow: inset 1px 0 0 var(--color-seam-details); }
+
+/* ---------- Narrow windows ---------- */
+/* Opened here, Details floats over the chat (data-overlay, set in main.js). Open beside the chat when the window
+   narrows, it closes in its column, which eases shut as on a wide window: the attribute, not this query, decides,
+   because Chrome restyles at the new width a frame before the width listener runs. */
+@media (max-width: 1180px) {
+  .app[data-overlay] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+  /* It hangs below the chat header, which stays on top so its Details button can close it again. */
+  .app[data-overlay] .toolbar { z-index: var(--layer-overlay-header); }
+  .app[data-overlay] .details { position: fixed; z-index: var(--layer-overlay); top: var(--toolbar-height); right: 0; bottom: 0; width: var(--details-width); box-shadow: var(--shadow-popover); }
+  .app[data-overlay] .details-body { padding-top: 6px; } /* 66 + 6 = the usual 72: the content stays put */
+}
+@media (max-width: 860px) {
+  :root { --sidebar-width: var(--sidebar-rail); }
+  .resizer[data-side="sidebar"] { display: none; } /* the window decides the rail here */
+}
+/* The icon rail (template3): below 860px, or with the sidebar dragged narrow (html[data-rail], Resizer.js). The rail
+   swaps in one frame while the column eases to 96px (the .app transition). Avatars, room and Activity icons keep the
+   full sidebar's sizes; only the pinned avatars step down to the rows' 44. */
+html[data-rail] {
+  .side-top { flex-direction: column; align-items: center; gap: 8px; margin: 0 0 12px; }
+  .side-top > :first-child { margin-right: 0; }
+  :is(.side-top, .key-note, .side-expand) { --tip-from: -4px -50%; --tip-to: 0 -50%; }
+  :is(.side-top, .key-note, .side-expand) .tip { top: 50%; left: calc(100% + 8px); transform-origin: left center; } /* stacked controls: tips go to the side */
+  .side-head h2, .side-row > .side-name, .side-meta { display: none; }
+  .side-text, .pin-name, .key-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* as .sr-only: still read out */
+  /* The list runs edge to edge, with the scrollbar's lane kept on both sides so the icons stay centred under Search
+     and New. The scrollbar is see-through until the pointer is over the list, then sits against the chat's edge. */
+  .side-scroll { margin-inline: -13px; scrollbar-gutter: stable both-edges; scrollbar-color: transparent transparent; }
+  .side-scroll:hover { scrollbar-color: var(--color-bg-active) transparent; } /* the app's scrollbar colour (top of file) */
+  .side-scroll > *, .side-scroll::before { width: 70px; margin-inline: auto; } /* the 70px under Search and New (96 − 2 × 13) */
+  .sidebar .pinned { grid-template-columns: 1fr; margin-bottom: 4px; padding-bottom: 8px; border-bottom: 0.5px solid var(--color-sidebar-separator); }
+  .pin { padding: 6px; }
+  .pinned li + li > .pin::before { inset: -4px 0 auto; width: auto; height: 4px; }
+  .pin-avatar .avatar { width: 44px; height: 44px; }
+  .side-row { justify-content: center; padding-inline: 0; }
+  .side-row .count { position: absolute; z-index: var(--layer-raised); top: 5px; left: calc(50% + 9px); box-shadow: 0 0 0 2px var(--dot-ring, var(--color-sidebar)); }
+  .side-row[data-flip="activity"] .count { top: 4px; left: calc(50% + 6px); } /* its icon is 18px, not 44 */
+  /* Sections 16px apart. Room rows drop to the Activity row's 38px (same 18px icon) so rooms sit as close as the
+     agents do and the 16px still reads as a break. */
+  .side-head { justify-content: center; min-height: 0; padding: 8px 0; }
+  .side-row.room-row { height: 38px; min-height: 0; padding-block: 0; }
+  .key-note { width: 44px; margin-inline: auto; padding: 14px; }
+  .key-note svg { margin: 0; }
+  .key-note .tip { display: block; }
+}
+@media (max-width: 760px) {
+  .messages, .activity, .welcome { width: calc(100% - 32px); }
+  .composer { padding: 0 16px 12px; }
+  .result-card dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .details { width: calc(100% - var(--sidebar-width)); }
+  .field-row { grid-template-columns: minmax(0, 1fr) 120px; }
+  .schedule-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .schedule-row > :first-child { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+  .draft { transition-property: opacity; }
+  :is(.btn.ghost, .tool-row) svg { transition: none !important; }
+  .btn:active:not(:disabled), .send:active:not(:disabled), .icon-btn:active, .composer-tool:active:not(:disabled) { transform: none; }
+  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ :not(.report), .report:not([data-state="running"]) .report-body) { @starting-style { opacity: 0; transform: none; } }
+  html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
+  .sheet { @starting-style { opacity: 0; transform: none; } }
+  .sheet[data-closing] { transform: none; }
+  .tour-text { @starting-style { opacity: 0; translate: none; } }
+  .signin-card { @starting-style { opacity: 0; transform: none; } }
+  .sheet.confirm { @starting-style { opacity: 0; transform: none; } }
+  .details { @starting-style { opacity: 0; transform: none; } }
+  .details[data-closing] { transform: none; }
+  .palette, .palette[data-closing] { scale: 1; @starting-style { opacity: 0; scale: 1; } }
+  .field-error, .field-hint { @starting-style { opacity: 0; transform: none; } }
+  .day-row button:active { transform: none; }
+  .send-icon { scale: 1 !important; rotate: none !important; filter: none !important; }
+  .segmented::before, .app { transition: none; }
+  .dots i, :is(.toolbar, .pin-avatar, .row-avatar) .dot { animation: none; }
+  :is(.pin, .key-note):active { scale: 1; }
+  .key-note { @starting-style { opacity: 0; translate: none; } }
+  .count[data-on="false"] { scale: 1; }
+  html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 1; } }
+  .menu { @starting-style { opacity: 0; scale: 1; } }
+  .peek, .peek[data-closing] { scale: 1; translate: 0 -50%; @starting-style { opacity: 0; scale: 1; translate: 0 -50%; } }
+  .nav-indicator, .switch::before { transition: none; }
+  .card-page-inner, :is(.reveal, .row-select, .folder-list > li, .folder-list, .folder-empty) { @starting-style { opacity: 0; translate: none; } }
+  .avatar-swap, .folder-path, .skills-folder .btn.swap { @starting-style { opacity: 0; scale: 1; filter: none; } }
+  .skill-list > li { transition-delay: 0s; @starting-style { opacity: 0; translate: none; } }
+  .avatar-badge:active { scale: 1; }
+  .avatar-hit:active, .tip { scale: 1; }
+  .tip { --tip-from: var(--tip-to, -50% 0); }
+  .jump .btn { @starting-style { opacity: 0; translate: none; } }
+}
+
+/* ---------- Windows contrast themes ----------
+   They replace our colours and drop our shadows, so anything drawn with a fill or a shadow is redrawn here with theirs. */
+@media (forced-colors: active) {
+  /* Edges */
+  :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .callout, .finding-changed, .app[data-overlay] .details) { border: 1px solid; }
+  .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
+  /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
+  :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),
+  :is([role="tab"], .segmented button, .palette-item, .time-opt):is([aria-selected="true"], [aria-checked="true"]),
+  .menu-item:focus, :is(.icon-choice, .tint-choice):has(:checked), .switch:checked, .nav-indicator, .count, .dot:is([data-status="awaiting"], [data-status="failed"]) {
+    forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
+    & :not(.tip) { color: inherit; }
+  }
+  [data-tour="only"], .card-page-inner:has(> [data-tour="first"])::after { outline-color: Highlight; }
+  .setting-list > [data-changed] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .avatar, .tint-choice span[data-tint] { forced-color-adjust: none; } /* here the colour is the information */
+  svg:not(.avatar), .tip { forced-color-adjust: auto; }
+  .switch::before { top: 1px; left: 1px; background: ButtonText; }
+  .switch:checked::before { background: HighlightText; }
+  .switch:disabled { background: Canvas !important; color: GrayText !important; &::before { background: GrayText; } }
+  .checks input { appearance: auto; } /* the theme's own checkbox */
+  :is(.dot, .count) { outline: 2px solid Canvas; } /* the ring that cuts them out of what's behind */
+  :focus-visible:not(.palette input), :is(.icon-choice, .tint-choice):has(:focus-visible) { outline: 2px solid CanvasText !important; }
+  :is([role="tab"]:focus-visible, .icon-choice, .tint-choice) { outline-offset: 1px !important; } /* off the highlight, where it would be lost */
+}
+
+/* Registered so .approval can transition it (see the approval card). */
+@property --state { syntax: '<color>'; inherits: true; initial-value: transparent; }
+

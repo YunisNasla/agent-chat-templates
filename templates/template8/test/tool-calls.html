@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tool call checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="line"></div>
+  <script type="module">
+    // Checks the words on the tool calls line and its steps. Serve the template and open this page; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { took, words, lineOf, shown, rawText, ToolCalls } from '../src/components/ToolCalls.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const c = (state, more) => ({ id: 'a', name: 'jira_search_issues', source: 'jira', state, doing: 'Searching Jira', done: 'Searched Jira', ...more });
+
+    is('times', [400, 9949, 9950, 18400, 59600, 125000].map(took), ['0.4s', '9.9s', '10s', '18s', '1m 0s', '2m 5s']);
+    is('line: one', lineOf({ calls: [c('done')], took: 1200 }), { text: '1 tool call', failed: null, time: '1.2s' });
+    is('line: many, one failed', lineOf({ calls: [c('done'), c('failed')], took: 18400 }), { text: '2 tool calls', failed: '1 failed', time: '18s' });
+    is('line: stopped', lineOf({ calls: [c('done'), c('stopped')], stopped: true }), { text: 'Stopped after 2 tool calls', failed: null, time: null });
+    is('line: live', lineOf({ calls: [c('done'), c('running')], live: true }), { text: 'Searching Jira…' });
+    is('line: live, between calls', lineOf({ calls: [c('done')], live: true }), { text: 'Thinking…' });
+    is('line: no time sent', lineOf({ calls: [c('done')] }).time, null);
+    is('words: only a finished call is past tense', ['running', 'done', 'failed', 'stopped'].map((s) => words(c(s))), ['Searching Jira', 'Searched Jira', 'Searching Jira', 'Searching Jira']);
+    const bare = { doing: undefined, done: undefined };
+    is('words: from the source', [words(c('running', bare)), words(c('done', bare)), words(c('done', { ...bare, source: 'outlook' }))], ['Using Jira', 'Used Jira', 'Used Outlook']);
+    is('words: from the tool', words(c('done', { ...bare, source: 'other' })), 'jira_search_issues');
+    is('raw: JSON is laid out, text is untouched', [rawText({ a: 1 }), rawText('{"a":1}')], ['{\n  "a": 1\n}', '{"a":1}']);
+    is('raw: long text is cut', [shown('x'.repeat(20000)).length, shown('x'.repeat(20001)).length], [20000, 20000]);
+
+    // Drawn: closed at first, raw text only once opened, and never as HTML.
+    const el = document.getElementById('line'), tick = () => new Promise((r) => setTimeout(r, 50));
+    render(html`<${ToolCalls} m=${{ id: 't', calls: [c('done', { input: '<img src=x>', output: 'y'.repeat(20001) })] }} />`, el);
+    is('closed: no raw text yet', el.querySelectorAll('pre').length, 0);
+    el.querySelector('.tools > .btn').click();
+    await tick();
+    el.querySelector('.tool-row').click();
+    await tick();
+    const [input, output] = [...el.querySelectorAll('pre')];
+    is('open: input as text', [input.textContent, input.children.length], ['<img src=x>', 0]);
+    is('open: long output says so', [output.textContent.length, el.textContent.includes('Showing the first 20,000 of 20,001 characters.')], [20000, true]);
+
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.getElementById('out').textContent = `${failed ? `${failed} FAILED` : 'All passed'} (${lines.length} checks)\n\n${lines.join('\n')}`;
+  </script>
+</body>
+</html>

@@ -35,6 +35,87 @@
         ],
         "createdAt": "2027-01-01T06:38:06.131Z",
         "reason": "Claude decided: the page has no dot; the rule is app.css's existing blink, shown only while an agent is running"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/scroll.html"
+        ],
+        "createdAt": "2027-01-01T07:11:37.173Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/text.html"
+        ],
+        "createdAt": "2027-01-01T07:11:37.197Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/mentions.html"
+        ],
+        "createdAt": "2027-01-01T07:13:21.560Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/tool-calls.html"
+        ],
+        "createdAt": "2027-01-01T07:13:21.591Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/agent-change.html"
+        ],
+        "createdAt": "2027-01-01T07:13:21.619Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/find.html"
+        ],
+        "createdAt": "2027-01-01T07:13:21.647Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/tokens.html"
+        ],
+        "createdAt": "2027-01-01T07:16:24.111Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/test/run-report.html"
+        ],
+        "createdAt": "2027-01-01T07:16:24.140Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template8/index.html"
+        ],
+        "createdAt": "2027-01-01T07:16:24.165Z",
+        "reason": "Claude decided: the dots come from the app's shared stylesheet, unchanged from template7, and pulse only while an agent is running or replying"
       }
     ]
   }

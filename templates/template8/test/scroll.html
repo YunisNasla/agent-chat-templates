@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Chat scroll checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; } #chat { height: 600px; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="chat"></div>
+  <script type="module">
+    // Checks where the chat scrolls as messages arrive, and its New messages button. Serve the template and open this page,
+    // in a tab you can see; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { Conversation } from '../src/components/Conversation.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const agents = [{ id: 'a', name: 'Brief', icon: 'roxie', tint: 'blue', status: 'idle', sources: [] }];
+    const el = document.getElementById('chat'), $ = (s) => el.querySelector(s);
+    const LONG = Array.from({ length: 30 }, (_, i) => `Paragraph ${i}.`).join('\n\n'), START = Date.now();
+    let list, n, typing;
+    const draw = (item) => render(html`<${Conversation} agent=${agents[0]} agents=${agents} messages=${list} typing=${typing} drafts=${{}} item=${item} actions=${{}} />`, el);
+    const open = async (msgs, item) => { render(null, el); typing = null; n = 0; list = msgs.map(msg); draw(item); await wait(120); };
+    const msg = (m) => ({ id: m.id ?? 'm' + n++, at: START, from: 'a', ...m });
+    const add = async (m) => { list = [...list, msg(m)]; draw(); await wait(700); };
+    const gap = () => Math.round($('.thread').scrollHeight - $('.thread').scrollTop - $('.thread').clientHeight); // 0: at the end
+    // How far a message's first line is under the header's lower edge. 24: right where a long one should open.
+    const under = (sel) => Math.round($(sel).getBoundingClientRect().top - $('.toolbar').getBoundingClientRect().bottom);
+    const last = '.messages > .msg:last-child';
+    const button = () => $('.jump .btn:not([data-closing])');
+    const scrollTo = async (y) => { $('.thread').scrollTo({ top: y, behavior: 'instant' }); await wait(60); };
+    const few = Array.from({ length: 12 }, (_, i) => ({ text: `Line ${i}` }));
+
+    try {
+      await document.fonts.load('15px Geist'); // it would change the heights after the chat has scrolled
+      await open(few);
+      is('opens at the end', [gap(), !!button()], [0, false]);
+      await add({ text: 'Short.' });
+      is('a short message: still at the end', gap(), 0);
+      await add({ text: LONG });
+      is('a long one: stops at its first line', [under(last), gap() > 0, !!button()], [24, true, false]);
+      const held = $('.thread').scrollTop;
+      await add({ text: 'And one more.' });
+      is('the next waits while the long one is read, and the button shows', [$('.thread').scrollTop, !!button()], [held, true]);
+      await add({ text: 'And another.' });
+      button().click(); await wait(900);
+      is('the button goes down, hides, and hands the cursor to the message box', [gap(), !!button(), document.activeElement.id], [0, false, 'composer-input']);
+
+      await open([...few, { text: LONG }]);
+      is('opening on a long message: its first line', under(last), 24);
+      await open([...few, { from: null, new: true, id: 'new' }, { text: LONG }, { text: 'End.' }]);
+      is('opening with a New line: starts there', under('.new-divider'), 24);
+      await open([...few, { text: LONG, id: 'old' }, ...few, ...few], 'old');
+      is('opening from Activity: at its message', under('[data-id="old"]'), 24);
+
+      await open([...few, ...few]);
+      await scrollTo(200);
+      await add({ text: LONG }); await add({ text: 'Two.' });
+      is('scrolled up: nothing moves, and the button shows', [$('.thread').scrollTop, !!button()], [200, true]);
+      button().click(); await wait(900);
+      is('the button goes to the first one missed', [under('.messages > .msg:nth-last-child(2)'), !!button()], [24, false]);
+
+      await open([...few, ...few]);
+      await scrollTo(200); await add({ text: 'Here.' });
+      await scrollTo(99999); await wait(250);
+      is('scrolling down by hand takes the button away', !!$('.jump .btn'), false);
+      await scrollTo(200); await add({ from: 'me', text: 'Mine.' });
+      is('your own message always scrolls down', [gap(), !!button()], [0, false]);
+      await scrollTo(200); typing = 'a'; draw(); await wait(700);
+      is('and so do the thinking dots', gap(), 0);
+
+      await open([...few, ...few, { live: true, calls: [], run: {}, id: 'run' }]);
+      await scrollTo(200);
+      list = list.map((m) => (m.id === 'run' ? { ...m, calls: [{ id: 1, name: 'x', state: 'running' }] } : m)); draw(); await wait(200);
+      is('a tool call out of view says nothing', !!button(), false);
+      list = list.map((m) => (m.id === 'run' ? { ...m, live: false, text: 'Report' } : m)); draw(); await wait(200);
+      is('the report landing out of view does', [$('.thread').scrollTop, !!button()], [200, true]);
+
+      const box = await (async () => { await open([{ text: 'Left.' }, { from: 'me', text: 'Right.' }]); return [last, '.messages > .msg'].map((s) => $(s).getBoundingClientRect()); })();
+      const col = $('.messages').getBoundingClientRect(), edge = $('.composer-box').getBoundingClientRect();
+      is('agent on the left edge, you on the right, in line with the message box', [box[1].left - col.left, col.right - box[0].right, edge.left - col.left, edge.right - col.right].map(Math.round), [0, 0, 0, 0]);
+    } catch (e) { lines.push(`FAIL  ${e.stack}`); }
+    render(null, el);
+    document.getElementById('out').textContent = lines.join('\n');
+  </script>
+</body>
+</html>

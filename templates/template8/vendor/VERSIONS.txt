@@ -1,0 +1,16 @@
+Vendored files and the published version each one matches (checked 2026-12-25; import paths ignored).
+
+preact.mjs        preact 11.3.0          https://cdn.jsdelivr.net/npm/preact@11.3.0/dist/preact.mjs
+preact-hooks.mjs  preact 11.3.0          https://cdn.jsdelivr.net/npm/preact@11.3.0/hooks/dist/hooks.mjs
+htm.mjs           htm 3.0.1 to 3.1.1     https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.mjs
+htm-preact.mjs    htm 3.0.1 to 3.1.1     https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/index.mjs
+  (htm's file is identical in all of those versions)
+
+fonts/Geist.woff2  Geist (Google Fonts Latin subset, per commit a208522), version unknown.
+  SHA-256 starts 9b6f5ff45b278c74. No match: fonts.gstatic.com/s/geist v1, v3, v4, v5 (Latin),
+  npm geist (Geist-Variable.woff2) or @fontsource-variable/geist (latin wght).
+
+../src/icons.js    lucide-static, exact version unknown. Closest: 1.36.0 to 1.40.0
+  https://cdn.jsdelivr.net/npm/lucide-static@1.40.0/icon-nodes.json
+  Differences there: magnifier and panel-right are our own; book-open is formatted
+  differently; cloud lacks the closing Z.

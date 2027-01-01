@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Agent change checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; } #cards { display: grid; gap: 24px; padding: 24px; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="cards"></div>
+  <script type="module">
+    // Checks the words on the agent approval cards. Serve the template and open this page; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { settingRows, proposed, changedFields, agentChange } from '../src/components/AgentChange.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const LUNA = 'gpt-5.6-luna';
+    const rows = (agent) => Object.fromEntries(settingRows(proposed(null, agent), LUNA));
+    // Draws a card's body and fold, and reads each row back: [label, …values], or on an update [label, label again, current, updated].
+    const draw = (approval, agents = []) => {
+      const { title, body, fold } = agentChange(approval, agents, LUNA);
+      const el = document.getElementById('cards').appendChild(document.createElement('section'));
+      el.className = 'result-card approval';
+      render(html`<h3>${title}</h3>${body}${fold}`, el);
+      const read = (sel) => [...el.querySelectorAll(sel)].map((r) => [...r.children].map((c) => c.textContent));
+      return { title, fold: !!fold, text: el.textContent, changed: read('[data-changed]'), same: read('.setting-list > :not([data-changed])') };
+    };
+
+    const full = {
+      name: 'Parts Watch', description: 'Watches parts', instructions: 'Line one\nLine two', icon: 'satellite', tint: 'teal',
+      skills: true, skillsFolder: 'C:\\Skills\\Reports', model: LUNA, compact: true, compactAt: 100000, summaryTokens: 2000,
+      sources: ['contracts'], m365: { sharepoint: 'read_write', teams: 'read_only' },
+      folders: [{ name: 'A', path: 'C:\\A', access: 'read' }, { name: 'B', path: '\\\\server\\B', access: 'write' }],
+      newFiles: 'ask', existingFiles: 'allow', auto: true, days: [3, 1, 2], every: 30, from: '07:00', until: '18:00', catchUp: true,
+      task: 'Look for delays', notify: true, notifyLevel: 'urgent', memory: false, maxCalls: 30, maxMinutes: 10,
+    };
+    is('every row, in order', settingRows(proposed(null, full), LUNA), [
+      ['Name', 'Parts Watch'], ['Avatar', 'Satellite; Teal'], ['Description', 'Watches parts'], ['Instructions', 'Line one\nLine two'],
+      ['Custom skills', 'On: C:\\Skills\\Reports'], ['Model', 'GPT-5.6 Luna'], ['Long tasks', 'On; trigger 100,000 tokens; summary 2,000 tokens'],
+      ['Data sources', 'Microsoft 365: Teams (read only), SharePoint / OneDrive (read and write); Contracts'],
+      ['Folders', 'C:\\A (read only)\n\\\\server\\B (read and write)'], ['New files', 'Ask first'], ['Existing files', 'Apply with a backup'],
+      ['Schedule', 'Every 30 minutes; Mon, Tue, Wed; 7:00 AM – 6:00 PM; missed run catches up'], ['Scheduled task', 'Look for delays'],
+      ['Alerts', 'Urgent and above'], ['Memory', 'Off'], ['Limits', '30 tool calls; 10 minutes'],
+    ]);
+
+    const off = rows({ name: 'X', compact: false, notify: false, tint: 'ink' });
+    for (const [label, text] of [['Avatar', 'Roxie; Black or white'], ['Description', 'None'], ['Instructions', 'None'], ['Custom skills', 'Off'],
+      ['Model', 'Default (Luna)'], ['Long tasks', 'Off'], ['Data sources', 'None'], ['Folders', 'None'], ['New files', 'Allowed'],
+      ['Existing files', 'Ask first'], ['Schedule', 'Off'], ['Alerts', 'Off'], ['Memory', 'On']]) is(`empty or off: ${label}`, off[label], text);
+    is('alerts: all', rows({ notifyLevel: 'all' }).Alerts, 'Info and above');
+    is('alerts: action', rows({ notifyLevel: 'action' }).Alerts, 'Action needed and above');
+    is('missed run skipped, weekdays', rows({ auto: true, catchUp: false }).Schedule, 'Every hour; Weekdays; 7:00 AM – 6:00 PM; missed run skipped');
+    is('no days picked', rows({ auto: true, days: [] }).Schedule, 'Every hour; no days picked; 7:00 AM – 6:00 PM; missed run catches up');
+    is('a source the app doesn\'t know still shows', rows({ sources: ['mystery'] })['Data sources'], 'mystery');
+    is('unknown fields and pinning are dropped', ['status', 'pinned'].map((k) => proposed({ pinned: 5 }, { status: 'running', pinned: 9 })[k]), [null, 5]);
+
+    is('details of a setting that\'s off can\'t change unseen', ((v) => [v.from, v.notifyLevel, v.compactAt, v.skillsFolder])(
+      proposed({ from: '09:00' }, { from: '02:00', notify: false, notifyLevel: 'all', compact: false, compactAt: 5, skillsFolder: 'C:\\X' })), ['09:00', 'action', 100000, '']);
+    is('turning a setting on brings its details', proposed({}, { auto: true, from: '02:00' }).from, '02:00');
+
+    const made = draw({ change: { agent: null, to: { name: 'Parts Watch' } } });
+    is('new agent: title', made.title, 'New Agent: Parts Watch');
+    is('new agent: no fold, nothing marked changed', [made.fold, made.changed.length], [false, 0]);
+    is('new agent: empty Scheduled task hidden', made.same.some(([l]) => l.startsWith('Scheduled task')), false);
+    is('new agent: Scheduled task shown when set', draw({ change: { agent: null, to: full } }).same.some(([l]) => l === 'Scheduled task'), true);
+
+    const agent = { ...full, id: 'x', task: '' };
+    const update = draw({ change: { agent: 'x', to: { every: 120, days: [1, 2, 3, 4, 5], sources: ['contracts'], notifyLevel: 'all' } } }, [agent]);
+    is('update: title', update.title, 'Agent update: Parts Watch');
+    is('update: only the rows that differ are changed', update.changed, [
+      ['Schedule Changed', 'Schedule', 'Current: Every 30 minutes; Mon, Tue, Wed; 7:00 AM – 6:00 PM; missed run catches up', 'Updated: Every 2 hours; Weekdays; 7:00 AM – 6:00 PM; missed run catches up'],
+      ['Alerts Changed', 'Alerts', 'Current: Urgent and above', 'Updated: Info and above'],
+    ]);
+    is('update: the rest are in the fold, without the empty Scheduled task', [update.same.length, update.same.some(([l]) => l === 'Scheduled task')], [13, false]);
+    is('update: a first Scheduled task is a change from None', draw({ change: { agent: 'x', to: { task: 'Go' } } }, [agent]).changed, [['Scheduled task Changed', 'Scheduled task', 'Current: None', 'Updated: Go']]);
+    is('update: the same sources in another order are no change',
+      draw({ change: { agent: 'x', to: { sources: ['jira', 'contracts'] } } }, [{ ...agent, sources: ['contracts', 'jira'] }]).changed, []);
+    is('update: nothing differs', draw({ change: { agent: 'x', to: { every: 30 } } }, [agent]).text.includes('This agent already has these settings.'), true);
+    is('answered: Current stays as it was', draw({ change: { agent: 'x', to: { every: 120 } }, before: agent }, [{ ...agent, every: 15 }]).changed[0][2].startsWith('Current: Every 30 minutes'), true);
+
+    const info = (approval, agents = [agent]) => agentChange({ meta: 'As the manager put it', ...approval }, agents, LUNA);
+    const to = { every: 120, notifyLevel: 'all' };
+    is('summary: the manager\'s, until you edit', info({ change: { agent: 'x', to } }).meta, 'As the manager put it');
+    is('summary: an edited update names its rows', info({ edited: true, change: { agent: 'x', to } }).meta, 'Schedule and Alerts · edited by you');
+    is('summary: an edited new agent uses its description', info({ edited: true, change: { agent: null, to: { ...full, description: 'Watches parts.' } } }).meta, 'Watches parts · edited by you');
+    is('summary: an edited new agent without one', info({ edited: true, change: { agent: null, to: { name: 'A' } } }).meta, 'Edited by you');
+    is('editing keeps only what differs', changedFields(agent, { ...agent, ...to, status: 'running', pinned: 9 }), { every: 120, notifyLevel: 'all' });
+    is('Edit: waiting, denied, deleted, new, created', [
+      info({ change: { agent: 'x', to } }), info({ state: 'denied', change: { agent: 'x', to } }), info({ change: { agent: 'x', to } }, [{ ...agent, deleted: true }]),
+      info({ change: { agent: null, to } }), info({ state: 'approved', created: 'x', change: { agent: null, to } }), info({ state: 'approved', created: 'gone', change: { agent: null, to } }),
+    ].map((i) => i.canEdit), [true, false, false, true, true, false]);
+
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.getElementById('out').textContent = `${failed ? `${failed} FAILED` : 'All passed'} (${lines.length} checks)\n\n${lines.join('\n')}`;
+  </script>
+</body>
+</html>

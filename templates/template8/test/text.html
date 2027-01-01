@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Message text checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; } #el { width: 640px; padding: 24px; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="el"></div>
+  <script type="module">
+    // Checks how a message's text is read and drawn. Serve the template and open this page; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { Text, blocks, plain } from '../src/components/Text.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const short = (text) => blocks(text).map((b) => `${b.kind}:${b.items ? b.items.map((i) => (i.n ?? '') + i.text).join('|') : b.text}`);
+    const el = document.getElementById('el');
+    const draw = (text) => { render(null, el); render(html`<${Text} text=${text} />`, el); return el.firstElementChild; };
+
+    is('text after a list stays after it', short('Two things:\n- a\n- b\nThen this.'), ['p:Two things:', 'ul:a|b', 'p:Then this.']);
+    is('a blank line starts a paragraph, a line break stays one', short('a\nb\n\nc'), ['p:a\nb', 'p:c']);
+    is('Windows line ends', short('a\r\n\r\n- b\r\n'), ['p:a', 'ul:b']);
+    is('a heading, with its text right under it', short('# What changed\nThe slot.\n## Next'), ['h:What changed', 'p:The slot.', 'h:Next']);
+    is('not a heading: a channel, a number sign', short('#launch-ops is quiet'), ['p:#launch-ops is quiet']);
+    is('steps with blank lines between are one list', short('1. a\n\n2. b\n\n3) c'), ['ol:1a|2b|3c']);
+    is('steps keep their numbers around other text', [...draw('1. a\n\nWait.\n\n2. b').querySelectorAll('li')].map((l) => l.value), [1, 2]);
+    is('an indented line belongs to its step', short('1. a\n   more\n2. b'), ['ol:1a\nmore|2b']);
+    is('not a step: a year, a decimal, a dash', short('2026. Done\n\n1.5 hours\n\n-5 degrees'), ['p:2026. Done', 'p:1.5 hours', 'p:-5 degrees']);
+    is('nothing in, nothing out', [blocks(''), blocks('\n \n')], [[], []]);
+
+    is('bold, with a mention inside', [draw('Ask **@morning-brief today** now').querySelector('strong').textContent, el.querySelector('strong .mention').textContent, el.textContent], ['@morning-brief today', '@morning-brief', 'Ask @morning-brief today now']);
+    is('two bold words', [...draw('**a** and **b**').querySelectorAll('strong')].map((b) => b.textContent), ['a', 'b']);
+    is('stray stars stay as typed', [draw('2 ** 3 and **open').textContent, !!el.querySelector('strong')], ['2 ** 3 and **open', false]);
+    is('agent text is never HTML', [draw('# <img src=x>\n- <b>hi</b>\n\n**<script>**').textContent, el.querySelectorAll('img, b, script').length], ['<img src=x><b>hi</b><script>', 0]);
+    is('previews drop the marks', plain('# What changed\nThe **new** slot, 2 ** 3'), 'What changed\nThe new slot, 2 ** 3');
+    draw('');
+    document.getElementById('out').textContent = lines.join('\n');
+  </script>
+</body>
+</html>
