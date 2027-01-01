@@ -1,18 +1,19 @@
 import { html } from 'htm/preact';
 import { useRef, useEffect } from 'preact/hooks';
 import { Icon, Avatar, lookToward, lookAway, PersonAvatar, RoomMark, senderOf, handle, formatTime, isManual, scheduleLabel } from '../ui.js';
-import { FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES, modelOptions } from '../data.js';
+import { FREQUENCIES, M365, M365_ACCESS, FOLDER_ACCESS, SOURCES, MODELS, modelOptions } from '../data.js';
 
 export function Details({ agent, room, agents, defaultModel, actions, closing }) {
   return html`
     <aside class="details" aria-label="Details" data-closing=${closing || null}>
       <h2 class="sr-only">Details</h2>
-      ${agent ? html`<${AgentDetails} agent=${agent} actions=${actions} />` : html`<${RoomDetails} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
+      ${agent ? html`<${AgentDetails} agent=${agent} defaultModel=${defaultModel} actions=${actions} />` : html`<${RoomDetails} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
     </aside>`;
 }
 
-function AgentDetails({ agent: a, actions }) {
+function AgentDetails({ agent: a, defaultModel, actions }) {
   const paused = a.status === 'paused' || a.wasPaused; // wasPaused: a manual run on a paused agent
+  const model = a.model || defaultModel;
   // Microsoft 365 services first (with their access, worded as in the Edit sheet), then company sources, in catalogue order.
   const sources = [...M365.filter((m) => a.m365?.[m.id]).map((m) => ({ ...m, icon: 'cloud', access: M365_ACCESS.find(([k]) => k === a.m365[m.id])?.[1] })), ...SOURCES.filter((s) => a.sources.includes(s.id))];
   // Roxie turns toward the pointer anywhere in a band as tall as her and nearly as wide as the panel.
@@ -48,6 +49,13 @@ function AgentDetails({ agent: a, actions }) {
                 onChange=${(e) => (e.currentTarget.checked ? actions.resume(a.id) : actions.pause(a.id))} />
             </label>`}
         </div>
+      </section>
+
+      <section>
+        <h4 class="group-title">Model</h4>
+        <ul class="group" role="list">
+          <li><${Icon} name="cpu" />${MODELS.find(([id]) => id === model)?.[1] ?? model}${!a.model && html`<span class="muted push">Default</span>`}</li>
+        </ul>
       </section>
 
       <section>

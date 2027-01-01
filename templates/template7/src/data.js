@@ -107,7 +107,7 @@ export const agents = [
     description: 'Reads new contracts in your folder and flags clauses that need legal review.',
     instructions: 'Watch Documents\\Contracts. For each new file, list indemnity, liability cap and termination clauses that differ from our standard terms.',
     auto: true, days: [5], every: 1440, from: '09:00', until: '11:00', last: ago(4, 9, 0),
-    sources: ['contracts'], folders: [{ name: 'Contracts', path: '~/Documents/Contracts', access: 'read' }],
+    model: 'muse-glimmer', sources: ['contracts'], folders: [{ name: 'Contracts', path: '~/Documents/Contracts', access: 'read' }],
   },
   {
     id: 'timesheet', name: 'Timesheet Helper', icon: 'hardhat', tint: 'green', status: 'idle',
