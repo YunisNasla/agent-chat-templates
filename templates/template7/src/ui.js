@@ -117,22 +117,42 @@ export function mentionAt(text, caret) {
 
 // ---- Status: one state per chat, and the words each place uses for it ----
 
-// What one message is waiting on or came to: awaiting, sending, approved, denied, failed, connected, or null when it asks for nothing.
-// A connect card is connected while its source is among the agent's sources, however it got there. Until then it's an offer, not an approval: null.
-function messageState(m, agent) {
-  if (m?.error) return 'failed';
-  if (m?.connect) return agent.sources.includes(m.connect.source) ? 'connected' : null;
-  if (m?.approval) return m.approval.state ?? 'awaiting';
-  return null;
+// How much a run report's finding matters, worst first: the levels of an agent's Alerts setting (NOTIFY_LEVELS in data.js).
+export const LEVELS = {
+  urgent: { label: 'Urgent', icon: 'triangle-alert', tone: 'danger' },
+  action: { label: 'Action needed', icon: 'circle-arrow-right', tone: 'action' },
+  info: { label: 'Info', icon: 'info', tone: 'muted' },
+};
+export const levelOf = ({ level }) => (Object.hasOwn(LEVELS, level) ? level : 'info'); // one the app doesn't know still shows
+
+// What one approval is waiting on or came to: awaiting, sending, approved, denied, failed, or null for any other message.
+const approvalState = (m) => (m.approval ? m.approval.state ?? 'awaiting' : null);
+
+// Everything waiting on you, newest first: Activity's rows and the sidebar's counts. Worked out from the chats, so it follows your answers.
+// An approval stays until you answer it, and comes back if its action fails. A failed run stays until the agent runs again.
+// A report's findings stay until you open the agent's chat (unseen, cleared in main.js). Only Urgent and Action needed get a tag.
+// shortcut: agents' own chats only; add the room threads once agents ask for approval in rooms.
+export function waiting(agents, threads) {
+  return agents.flatMap((a) => {
+    const msgs = threads[a.id] ?? [], lastRun = msgs.findLast((m) => m.run);
+    return msgs.flatMap((m) => {
+      const row = (title, tag, tone) => [{ id: m.id, agent: a.id, at: m.at, title, tag, tone }];
+      const state = approvalState(m);
+      if (state === 'awaiting') return row(m.approval.title, 'Awaiting approval', 'waiting');
+      if (state === 'failed') return row(m.approval.title, 'Failed', 'danger');
+      if (m.error) return m === lastRun ? row(m.text, 'Run failed', 'danger') : [];
+      if (!m.unseen || !m.run?.findings?.length) return [];
+      const worst = LEVELS[Object.keys(LEVELS).find((l) => m.run.findings.some((f) => levelOf(f) === l))];
+      return worst === LEVELS.info ? row(m.text) : row(m.text, worst.label, worst.tone);
+    });
+  }).sort((x, y) => y.at - x.at);
 }
-// An Activity row's state: its message's, so it follows your answer.
-export const itemState = (item, threads, agent) => messageState(threads[item.agent]?.find((m) => m.id === item.msg), agent);
 
 // A chat's state, worst first: awaiting, running, failed, paused or ready. An approval waiting on you outranks everything; one still being carried out is running.
-// An error message only records a past run; a.status says how the last one went.
+// A failed report only records a past run; a.status says how the last one went.
 function chatState(a, msgs = []) {
-  if (msgs.some((m) => messageState(m, a) === 'awaiting')) return 'awaiting';
-  if (a.status === 'running' || msgs.some((m) => messageState(m, a) === 'sending')) return 'running';
+  if (msgs.some((m) => approvalState(m) === 'awaiting')) return 'awaiting';
+  if (a.status === 'running' || msgs.some((m) => approvalState(m) === 'sending')) return 'running';
   if (a.status === 'failed' || msgs.some((m) => m.approval?.state === 'failed')) return 'failed';
   return a.status === 'paused' ? 'paused' : 'ready';
 }
@@ -190,11 +210,11 @@ export function statusShort(a, msgs) {
 
 export const StatusDot = ({ status }) => html`<span class="dot" data-status=${status} aria-hidden="true"></span>`;
 
-// How many new items an agent (or Activity) has. Stays mounted at zero, holding its last number while it fades out.
+// How many items of an agent's (or everyone's, on Activity) wait on you. Stays mounted at zero, holding its last number while it fades out.
 export function Count({ n }) {
   const last = useRef(n);
   if (n) last.current = n;
-  return html`<span class="count" data-on=${n > 0}>${last.current > 99 ? '99+' : last.current}<span class="sr-only"> new</span></span>`;
+  return html`<span class="count" data-on=${n > 0}>${last.current > 99 ? '99+' : last.current}<span class="sr-only"> waiting</span></span>`;
 }
 
 export function formatTime(hhmm) {

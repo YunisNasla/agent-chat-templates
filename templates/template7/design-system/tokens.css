@@ -28,7 +28,6 @@
   --color-text-success: #18785a;          /* AA-adjusted */
   --color-waiting: #ee8a00;               /* "Awaiting approval", words and dot alike: between system orange (#ff9500) and a warm amber (#d97706). */
   --color-dot-success: #34c759;           /* status dots: full-strength signal colours (no text sits on them, so no AA darkening) */
-  --color-dot-info: #007aff;              /* new, unseen */
 
   /* Surfaces */
   --color-bg: #fcfcfc;
@@ -161,7 +160,6 @@
   --color-text-success: #4cc79b;
   --color-waiting: #ff9f0a;
   --color-dot-success: #30d158;
-  --color-dot-info: #0a84ff;
 
   --color-bg: #121212;            /* Grok's dark greys, measured: neutral, no blue */
   --color-bg-elevated: #202020;

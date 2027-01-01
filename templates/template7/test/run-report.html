@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Run report checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; }</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <div id="card"></div>
+  <script type="module">
+    // Checks the run report card and what waits in Activity. Serve the template and open this page; it prints pass or fail.
+    import { render } from 'preact';
+    import { html } from 'htm/preact';
+    import { waiting } from '../src/ui.js';
+    import { RunReport, runState, byLevel, isLink } from '../src/components/RunReport.js';
+
+    const lines = [];
+    const is = (what, got, want) => {
+      const ok = JSON.stringify(got) === JSON.stringify(want);
+      lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${ok ? '' : `\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`}`);
+    };
+    const el = document.getElementById('card');
+    const draw = (m, again) => { render(null, el); render(html`<${RunReport} m=${{ id: 't', at: 0, text: 'Title', run: {}, ...m }} onRunAgain=${again} />`, el); return el; };
+    const has = (sel) => !!el.querySelector(sel), label = () => el.querySelector('.card-label').textContent;
+
+    // The card
+    is('states', [{ live: true }, { stopped: true }, { error: 'x' }, {}].map(runState), ['running', 'stopped', 'failed', 'done']);
+    is('labels', [{ live: true, run: { scheduled: true } }, { stopped: true }, { error: 'x' }, { run: { scheduled: true } }].map((m) => { draw(m); return label(); }),
+      ['Run in progress · Scheduled', 'Run stopped', 'Run failed', 'Run report · Scheduled']);
+    is('order: worst first, unknown last', byLevel([{ level: 'info' }, { level: 'odd' }, { level: 'action' }, { level: 'urgent' }]).map((f) => f.level), ['urgent', 'action', 'info', 'odd']);
+    is('links: verified https only', ['https://a.example.com/1', 'http://a.example.com', 'javascript:alert(1)', '/file', undefined].map(isLink), [true, false, false, false, false]);
+
+    draw({ run: { findings: [{ level: 'odd', title: 'A', text: '<img src=x>', sources: [{ label: 'Good', url: 'https://a.example.com/1' }, { label: 'Bad', url: 'javascript:alert(1)' }, { label: 'Plain' }] }, { level: 'urgent', title: 'B', changed: true, actions: ['Do it'] }] } });
+    is('findings: title and level', [...el.querySelectorAll('.finding-head')].map((f) => f.textContent.trim()), ['UrgentBChanged', 'InfoA']);
+    is('findings: actions, or none needed', [...el.querySelectorAll('.finding')].map((f) => [f.querySelectorAll('.finding-actions li').length, f.textContent.includes('No action needed')]), [[1, false], [0, true]]);
+    is('findings: one link, opened outside', [...el.querySelectorAll('a')].map((a) => [a.href, a.target, a.rel]), [['https://a.example.com/1', '_blank', 'noreferrer']]);
+    is('findings: agent text is never HTML', has('img'), false);
+    is('findings: not "nothing new"', el.textContent.includes('Nothing new'), false);
+    draw({ run: { open: [{ level: 'info', title: 'C' }, { level: 'action', title: 'D' }] } });
+    is('only still open', [el.textContent.includes('Nothing new to report'), [...el.querySelectorAll('.still-open li')].map((l) => l.textContent.trim())], [true, ['Action needed: D', 'Info: C']]);
+    draw({});
+    is('nothing at all', [el.textContent.includes('Nothing new to report'), has('.still-open')], [true, false]);
+    draw({ error: 'File is open', run: { open: [{ level: 'info', title: 'C' }] } }, () => {});
+    is('failed: reason, Run again, no "nothing new"', [has('.notice button'), el.textContent.includes('File is open'), el.textContent.includes('Nothing new')], [true, true, false]);
+    draw({ error: 'x' });
+    is('failed, while running again', has('button'), false);
+
+    // What waits in Activity
+    const a = { id: 'a' }, list = (...msgs) => waiting([a], { a: msgs.map((m, i) => ({ id: i, at: i, text: 'T' + i, ...m })) }).map((r) => [r.title, r.tag]);
+    const ask = (state) => ({ approval: { title: 'Ask', state } }), found = (level, unseen) => ({ unseen, run: { findings: [{ level, title: 'x' }] } });
+    is('approval: waits until answered', [null, 'sending', 'approved', 'denied'].map((s) => list(ask(s)).length), [1, 0, 0, 0]);
+    is('approval: back when its action fails', list(ask('failed')), [['Ask', 'Failed']]);
+    is('failed run: until the next run', [list({ error: 'x', run: {} }), list({ error: 'x', run: {} }, { text: 'chat' }), list({ error: 'x', run: {} }, { live: true, run: {} })], [[['T0', 'Run failed']], [['T0', 'Run failed']], []]);
+    is('findings: until seen', [list(found('urgent', true)), list(found('action', true)), list(found('info', true)), list(found('urgent', false))], [[['T0', 'Urgent']], [['T0', 'Action needed']], [['T0', undefined]], []]);
+    is('Action needed and Awaiting approval differ in color', waiting([a], { a: [{ id: 1, at: 1, ...ask() }, { id: 2, at: 2, ...found('action', true) }] }).map((r) => r.tone), ['action', 'waiting']);
+    is('quiet runs never wait', list({ unseen: true, run: { open: [{ level: 'urgent', title: 'x' }] } }), []);
+    is('chat and running', list({}, { live: true, run: {} }), []);
+    is('newest first, across agents', waiting([a, { id: 'b' }, { id: 'new' }], { a: [{ id: 1, at: 1, ...ask() }], b: [{ id: 2, at: 2, ...ask() }], gone: [{ id: 3, at: 3, ...ask() }] }).map((r) => r.agent), ['b', 'a']);
+
+    render(null, el);
+    const failed = lines.filter((l) => l.startsWith('FAIL')).length;
+    document.getElementById('out').textContent = `${failed ? `${failed} FAILED` : 'All passed'} (${lines.length} checks)\n\n${lines.join('\n')}`;
+  </script>
+</body>
+</html>

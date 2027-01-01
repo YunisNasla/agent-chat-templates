@@ -17,7 +17,7 @@ import { RoomSheet } from './components/RoomSheet.js';
 import { SettingsSheet } from './components/SettingsSheet.js';
 import { CommandBar } from './components/CommandBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
-import { nextRun, usePresence, MAX_PINS } from './ui.js';
+import { nextRun, usePresence, waiting, MAX_PINS } from './ui.js';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const wide = matchMedia('(min-width: 1181px)'); // Details fits beside the chat (app.css)
@@ -29,7 +29,6 @@ function App() {
   const [agents, setAgents] = useState(() => (fresh ? [] : demo.agents.map((a) => ({ ...a, next: a.status === 'paused' ? null : nextRun(a) }))));
   const [threads, setThreads] = useState(fresh ? {} : demo.threads);
   const [rooms, setRooms] = useState(fresh ? [] : demo.rooms);
-  const [activity, setActivity] = useState(demo.activity);
   const [view, setView] = useState(fresh ? { kind: 'welcome' } : { kind: 'agent', id: 'brief' });
   // Third pane: open where it fits beside the chat. Below 1180px it would cover the chat (app.css), so it starts
   // closed there and closes when the window narrows; the Details button can still open it over the chat.
@@ -114,14 +113,15 @@ function App() {
   };
   // Works on one message: each tool call shows as it starts and fills in as it ends, then the answer lands under them.
   // shortcut: sample calls on timers; drive it from the agent service's events once connected.
-  const work = (key, calls, answer, onDone) => {
+  // id: the message to fill in, for a run's card; otherwise the first call posts one.
+  const work = (key, calls, answer, onDone, id) => {
     const start = Date.now();
-    let id, t = 600;
-    calls.forEach((call, i) => {
+    let t = 600;
+    calls.forEach((call) => {
       later(key, t, () => {
         const running = { ...call, state: 'running', output: null };
         quiet(key);
-        if (i) setMsg(key, id, (m) => ({ calls: [...m.calls, running] }));
+        if (id) setMsg(key, id, (m) => ({ calls: [...m.calls, running] }));
         else id = post(key, { from: key, live: true, calls: [running] });
         patchAgent(key, { doing: call.doing });
       });
@@ -133,13 +133,13 @@ function App() {
   };
   // Stop: whatever was still live in this chat ends where it is.
   const endLive = (key) => setThreads((t) => ({ ...t, [key]: (t[key] || []).map((m) => (m.live
-    ? { ...m, live: false, stopped: true, calls: m.calls.map((c) => (c.state === 'running' ? { ...c, state: 'stopped' } : c)) } : m)) }));
-  // An agent works through its sample calls, for a run or a chat reply. ended: what else changes on it when it's done.
-  const begin = (a, ended) => {
+    ? { ...m, live: false, stopped: true, calls: m.calls?.map((c) => (c.state === 'running' ? { ...c, state: 'stopped' } : c)) } : m)) }));
+  // An agent works through its sample calls, for a run or a chat reply. ended: what else changes on it when it's done. id: a run's card.
+  const begin = (a, ended, answer, id) => {
     const wasFailed = a.status === 'failed';
     patchAgent(a.id, { status: 'running', doing: 'Starting', wasPaused: a.status === 'paused' });
-    work(a.id, demo.calls[a.id], { text: 'I checked again. Nothing new since my last result.' }, () => setAgents((list) => list.map((x) => (x.id === a.id && x.status === 'running'
-      ? { ...x, status: x.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, ...ended(wasFailed) } : x))));
+    work(a.id, demo.calls[a.id], answer, () => setAgents((list) => list.map((x) => (x.id === a.id && x.status === 'running'
+      ? { ...x, status: x.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, ...ended(wasFailed) } : x))), id);
   };
   // Saves an agent card's values, or an approved proposal's. No id: a new agent, and its id comes back.
   const store = (values) => {
@@ -156,10 +156,10 @@ function App() {
   };
 
   const actions = {
-    // Seen: one Activity row clears only itself (next.item); opening an agent any other way clears all of its items.
+    // Opening an agent's chat, from anywhere, counts as seeing its reports' findings. What needs an answer keeps waiting (ui.js waiting).
     open(next) {
       setView(next);
-      if (next.kind === 'agent') setActivity((list) => list.map((i) => (i.unread && (next.item ? i.id === next.item : i.agent === next.id) ? { ...i, unread: false } : i)));
+      if (next.kind === 'agent') setThreads((t) => ({ ...t, [next.id]: t[next.id]?.map((m) => (m.unseen ? { ...m, unseen: false } : m)) }));
       if (next.kind === 'room') setRooms((rs) => rs.map((r) => (r.id === next.id ? { ...r, unread: 0 } : r)));
     },
     send(key, text) {
@@ -171,7 +171,7 @@ function App() {
         work(key, demo.calls.manager, demo.audit);
       } else if (demo.calls[key] && agent) {
         setTyping(key);
-        begin(agent, (wasFailed) => (wasFailed ? { status: 'failed' } : {})); // a chat reply doesn't redo the failed run
+        begin(agent, (wasFailed) => (wasFailed ? { status: 'failed' } : {}), { text: 'I checked again. Nothing new since my last result.' }); // a chat reply doesn't redo the failed run
       } else if (agent || key === 'manager') reply(key, 'Got it. I\'ll work on that now and post the result here when it\'s done.');
     },
     approve(key, id, choice) {
@@ -207,22 +207,20 @@ function App() {
       setSheet(null);
     },
     toggleCard(key, id) { patchMsg(key, id, 'approval', { closed: !threads[key].find((m) => m.id === id).approval.closed }); },
-    connect(key, id) {
-      const { from, connect: { source, name } } = threads[key].find((m) => m.id === id);
-      setAgents((list) => list.map((a) => (a.id === from && !a.sources.includes(source) ? { ...a, sources: [...a.sources, source] } : a)));
-      reply(key, `Connected. I'll use ${name} on my next run.`);
-    },
     runNow(id) {
       // A manual run on a paused agent leaves the schedule paused when it ends or is stopped.
       const a = agents.find((x) => x.id === id), wasPaused = a.status === 'paused';
-      post(id, { event: 'started' });
-      if (demo.calls[id]) return begin(a, () => ({ last: Date.now() }));
+      const calls = demo.calls[id], card = post(id, { from: id, live: true, run: {}, ...(calls && { calls: [] }) });
+      // shortcut: every sample run finds nothing new, and lists what the last report left open. The agent service sends the real report.
+      const past = threads[id]?.findLast((m) => m.run && !m.live && !m.stopped && !m.error)?.run;
+      const report = { text: 'No changes since my last run', run: { open: [...(past?.findings ?? []).filter((f) => f.level !== 'info'), ...(past?.open ?? [])] } };
+      if (calls) return begin(a, () => ({ last: Date.now() }), report, card);
       patchAgent(id, { status: 'running', doing: 'Starting', wasPaused });
       later(id, 1500, () => patchAgent(id, { doing: 'Reading sources' }));
       later(id, 4500, () => {
         setAgents((list) => list.map((a) => (a.id === id && a.status === 'running'
           ? { ...a, status: a.wasPaused ? 'paused' : 'idle', wasPaused: false, doing: null, last: Date.now() } : a)));
-        post(id, { from: id, text: 'Run finished. Nothing new since my last result.' });
+        setMsg(id, card, () => ({ ...report, live: false, at: Date.now() }));
       });
     },
     stop(id) {
@@ -320,7 +318,7 @@ function App() {
   const room = view.kind === 'room' ? rooms.find((r) => r.id === view.id) : null;
   const showDetails = details.open && !!(agent || room);
   const live = agents.filter((a) => !a.deleted);
-  const items = activity.filter((i) => live.some((a) => a.id === i.agent));
+  const items = waiting(live, threads);
   const pinFull = live.filter((a) => a.pinned).length >= MAX_PINS;
 
   return html`
@@ -329,12 +327,12 @@ function App() {
       <main class="main"><${ErrorBoundary} key=${view.kind + view.id}>
         ${view.kind === 'welcome' ? html`<${Welcome} actions=${actions} />`
           : view.kind === 'activity'
-          ? html`<${Activity} agents=${live} items=${items} threads=${threads} actions=${actions} />`
+          ? html`<${Activity} agents=${live} items=${items} actions=${actions} />`
           : view.kind === 'manager'
           ? html`<${Conversation} manager agents=${agents} messages=${threads.manager || []} typing=${typing} drafts=${drafts.current} defaultModel=${defaultModel} actions=${actions} />`
           : html`<${Conversation} agent=${agent} room=${room} agents=${agents}
               messages=${threads[agent ? agent.id : 'room:' + room.id] || []} typing=${typing} drafts=${drafts.current}
-              detailsOpen=${showDetails && !details.closing} actions=${actions} />`}
+              detailsOpen=${showDetails && !details.closing} item=${view.item} actions=${actions} />`}
       <//></main>
       ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
       <${Resizer} side="sidebar" />

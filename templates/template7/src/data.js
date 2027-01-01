@@ -143,7 +143,7 @@ export const agents = [
     description: 'Turns the morning standup transcript into notes with owners, saved to the team folder.',
     instructions: 'After the 9:00 AM standup, read the Teams transcript. Write short notes with each action and its owner, and save them to the team\'s SharePoint folder.',
     auto: true, days: [1, 2, 3, 4, 5], every: 1440, from: '09:30', until: '10:30', last: ago(0, 9, 30),
-    m365: { teams: 'read_only', sharepoint: 'read_write' }, sources: [],
+    m365: { teams: 'read_only', sharepoint: 'read_write' }, sources: [], folders: [{ name: 'Launch', path: '~/Documents/Launch', access: 'write' }],
   },
 ];
 
@@ -212,19 +212,27 @@ const RUNNING = { state: 'running', output: null };
 // Thread keys: agent id or `room:<id>`. `from` is 'me' or an agent id.
 // Rows: { event }, { new } (unread divider), a message, or a time-only { at } (a new chat). Each has an `id`. `at` is ms;
 // the chat draws a time header wherever an hour has passed since the row before (Conversation.js).
-// event: started | stopped (with names, in a room, and next, the run still to come) | paused | resumed. Its words are eventText in Conversation.js.
+// event: stopped (with names, in a room, and next, the run still to come) | paused | resumed. Its words are eventText in Conversation.js.
 // Message text: blank line = new paragraph, lines starting "- " = bullets, @Name = mention. Plain text only.
 // A message can carry the tool calls behind it: calls, took (ms, start to answer) and, while the agent still works, live. It gets its text when the work ends.
-// A message can also carry one extra: card (result rows), checks (done items), approval, connect, or error: true.
+// A message can also carry one extra: card (result rows), approval, or run.
+// run makes it a run report (RunReport.js), there from the run's start; its text is the report's one-line title:
+//   scheduled: true when the schedule started it. open: [{ level, title }], reported before and still open.
+//   findings: [{ level: 'urgent' | 'action' | 'info', title, changed, text, actions, sources: [{ label, url }] }], only what is new or changed.
+//   changed: reported before, and the agent noticed a change since. actions: what you need to do, a line each; none = "No action needed".
+//   url: only on a source the service has verified; it opens in the browser. The rest show as plain text.
+// On the message itself: error, the reason a run failed; unseen: true when findings arrive while the agent's chat isn't open.
 // The manager's approvals carry change: { agent: its id, or null for a new one, to: only the changed fields, named as in AgentSheet.js }.
 // Their title and rows come from it (AgentChange.js), so the card can't differ from what Approve does.
 export const threads = {
   brief: [
-    { id: 'brief-1', from: 'brief', at: ago(0, 7, 34), text: 'Your inbox and calendar for Wednesday, December 10. Two items need a reply before noon.', calls: calls.brief, took: 14200,
-      card: { title: 'Needs a reply today', rows: [
-        ['Thermal vacuum test', 'Ops moved the slot to 1:00 PM. Confirm with the test team.'],
-        ['PO 44817 approval', 'Finance is waiting on your sign-off.'],
-        ['Design review notes', '3 open actions assigned to you, due Friday.'],
+    { id: 'brief-1', from: 'brief', at: ago(0, 7, 34), text: 'Two emails need a reply before noon', calls: calls.brief, took: 14200,
+      run: { scheduled: true, findings: [
+        { level: 'action', title: 'Thermal vacuum test moved to 1:00 PM', text: 'Ops Scheduling moved today\'s slot from 10:00 AM and wants an answer before noon.',
+          actions: ['Confirm the new time with Ops Scheduling'], sources: [{ label: 'Thermal vac slot moved to 1:00 PM', url: 'https://outlook.example.com/mail/m-201' }] },
+        { level: 'action', title: 'PO 44817 is waiting on your sign-off', text: 'Finance can\'t release the order until you approve it.',
+          actions: ['Approve PO 44817'], sources: [{ label: 'PO 44817 needs your approval', url: 'https://outlook.example.com/mail/m-198' }] },
+        { level: 'info', title: 'Design review notes are out', text: 'Three open actions are assigned to you, due Friday.', sources: [{ label: 'Outlook, Notes and open actions' }] },
       ] } },
     { id: 'brief-2', from: 'me', at: ago(0, 7, 40), text: 'Draft the reply to Ops confirming 1:00 PM.' },
     { id: 'brief-3', from: 'brief', at: ago(0, 7, 41), text: 'Here it is. I\'ll send it from your Outlook once you say so.',
@@ -234,16 +242,16 @@ export const threads = {
           rows: [['To', 'Ops Scheduling (3 people)'], ['Subject', 'RE: Thermal vac slot moved to 1:00 PM']],
           body: 'Hi all,\n\nConfirming the thermal vacuum test at 1:00 PM today. Please let the test team know.\n\nThanks',
         } } },
-    { id: 'brief-4', event: 'started', at: ago(0, 9, 15) },
-    { id: 'brief-5', from: 'brief', at: ago(0, 9, 15), live: true, calls: upTo(calls.brief, 1, { ...RUNNING, doing: 'Reading 38 new emails' }) },
+    { id: 'brief-5', from: 'brief', at: ago(0, 9, 15), live: true, run: { scheduled: true }, calls: upTo(calls.brief, 1, { ...RUNNING, doing: 'Reading 38 new emails' }) },
   ],
   jira: [
-    { id: 'jira-1', from: 'jira', at: ago(1, 16, 2), text: 'Closed 6 stale tickets in SAT-BUS.', calls: calls.jira, took: 18400,
-      checks: [['SAT-BUS-190, 194, 201', 'marked Done in comments'], ['SAT-BUS-205, 207, 209', 'duplicates of SAT-BUS-188']] },
-    { id: 'jira-2', from: 'jira', at: ago(1, 16, 2), text: 'Two need your call.',
-      card: { title: 'Needs a decision', rows: [
-        ['SAT-BUS-212', 'Harness rework: no update since Oct 30, owner left the team.'],
-        ['GND-OPS-88', 'Antenna calibration log: marked blocked, blocker resolved.'],
+    { id: 'jira-1', from: 'jira', at: ago(1, 16, 2), text: 'Closed 6 stale tickets, 2 need your call', calls: calls.jira, took: 18400,
+      run: { scheduled: true, findings: [
+        { level: 'action', title: 'SAT-BUS-212 has no owner', text: 'Harness rework. No update since October 30, and its owner left the team.',
+          actions: ['Close it, or give it a new owner'], sources: [{ label: 'SAT-BUS-212', url: 'https://jira.example.com/browse/SAT-BUS-212' }] },
+        { level: 'action', title: 'GND-OPS-88 is no longer blocked', changed: true, text: 'Antenna calibration log. The ticket that held it up, GND-OPS-71, is done.',
+          actions: ['Move it back to To do'], sources: [{ label: 'GND-OPS-88', url: 'https://jira.example.com/browse/GND-OPS-88' }] },
+        { level: 'info', title: 'Closed 6 stale tickets in SAT-BUS', text: '190, 194 and 201 were marked done in comments. 205, 207 and 209 were duplicates of SAT-BUS-188.' },
       ] } },
     { id: 'jira-3', from: 'jira', at: ago(1, 16, 3), text: 'I can close the first and unblock the second.',
       // failsOnce: the demo's first try fails, so the failed state can be seen; Try again succeeds.
@@ -253,35 +261,46 @@ export const threads = {
   ],
   telemetry: [
     { id: 'telemetry-1', from: 'telemetry', at: ago(1, 8, 30), text: 'Hi, I\'m Telemetry Watch. A few things to know:\n- I keep working while you\'re away, on my own schedule.\n- I read your data sources the same way you do, and never change them.' },
-    { id: 'telemetry-2', from: 'telemetry', at: ago(1, 8, 31), text: 'Connect DuckDB so I can read the telemetry archive, and I\'ll check yesterday\'s thermal vac run right away.',
-      connect: { source: 'duckdb', name: 'DuckDB', desc: 'Let Telemetry Watch query the telemetry archive', note: 'Read only. To disconnect, uncheck it in Edit agent, under Data sources.' } },
+    { id: 'telemetry-2', from: 'telemetry', at: ago(1, 8, 31), text: 'I need DuckDB to read the telemetry archive. Turn it on in Edit agent, under Data sources, and I\'ll check yesterday\'s thermal vac run.' },
     { id: 'telemetry-3', new: true },
     { id: 'telemetry-4', from: 'telemetry', at: ago(1, 10, 7), text: 'I can also check in each morning on a test campaign, a ground station pass, or an anomaly you want to follow.\n\nWhere should I start?' },
   ],
   teams: [
-    { id: 'teams-1', from: 'teams', at: ago(4, 12, 1), text: 'Digest of 3 channels:\n- #thermal: the chamber is booked through Thursday.\n- #launch-ops: @Priya asked who owns the range safety brief.\n- #program-office: nothing new for you.' },
+    { id: 'teams-1', from: 'teams', at: ago(4, 12, 1), text: 'One question for you in 3 channels',
+      run: { scheduled: true, findings: [
+        { level: 'action', title: '@Priya asked who owns the range safety brief', text: 'Nobody has answered yet.', actions: ['Reply in #launch-ops'], sources: [{ label: 'Teams, #launch-ops' }] },
+        { level: 'info', title: 'The thermal chamber is booked through Thursday', sources: [{ label: 'Teams, #thermal' }] },
+      ] } },
     { id: 'teams-2', event: 'paused', at: ago(4, 14, 10) },
   ],
   contracts: [
-    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), error: true, text: 'Couldn\'t open Vendor 7 MSA.pdf. Another program has the file open. Close it and press Run again.', took: 6300,
+    { id: 'contracts-1', from: 'contracts', at: ago(4, 9, 0), text: 'Couldn\'t open Vendor 7 MSA.pdf', error: 'Another program has the file open. Close it, then run again.', run: { scheduled: true }, took: 6300,
       calls: upTo(calls.contracts, 2, { state: 'failed', ms: 5100, output: 'PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: \'C:\\Users\\riley\\Documents\\Contracts\\Vendor 7 MSA.pdf\'' }) },
   ],
   timesheet: [
-    { id: 'timesheet-1', from: 'timesheet', at: ago(13, 15, 1), text: 'Your timesheet draft is ready: 40 hours across 3 charge codes. It is not submitted.' },
+    { id: 'timesheet-1', from: 'timesheet', at: ago(13, 15, 1), text: 'Your timesheet draft is ready',
+      run: { scheduled: true, findings: [
+        { level: 'action', title: '40 hours across 3 charge codes', text: 'Filled in from your calendar. It isn\'t submitted.', actions: ['Check the hours and submit it'] },
+      ] } },
   ],
   eac: [
-    { id: 'eac-1', from: 'eac', at: ago(4, 8, 5), text: 'Three control accounts are more than 10% off their EAC this week.', calls: calls.eac, took: 7800,
-      card: { title: 'Over 10% variance', rows: [
-        ['CA 1.3.2 Avionics', 'CV −14%: harness rework after the October test.'],
-        ['CA 1.4.1 Structures', 'SV −11%: panel delivery slipped two weeks.'],
-        ['CA 2.1.0 Ground SW', 'CV −12%: extra contractor hours in November.'],
+    { id: 'eac-1', from: 'eac', at: ago(4, 8, 5), text: 'Three control accounts are over 10% variance', calls: calls.eac, took: 7800, unseen: true,
+      run: { scheduled: true, findings: [
+        { level: 'action', title: 'CA 1.3.2 Avionics is at CV −14%', changed: true, text: 'It was −11% last week. The harness rework after the October test is the driver.', actions: ['Update the EAC for the rework'], sources: [{ label: 'CAM Data, 1.3.2' }] },
+        { level: 'action', title: 'CA 1.4.1 Structures is at SV −11%', text: 'Panel delivery slipped two weeks.', actions: ['Write a variance explanation'], sources: [{ label: 'CAM Data, 1.4.1' }] },
+        { level: 'info', title: 'CA 2.1.0 Ground SW is at CV −12%', text: 'Extra contractor hours in November. They ended this month.', sources: [{ label: 'CAM Data, 2.1.0' }] },
       ] } },
   ],
   po: [
-    { id: 'po-1', from: 'po', at: ago(0, 10, 3), text: 'Two POs for your programs are past their promised date.', calls: calls.po, took: 9600,
-      card: { title: 'Late POs', rows: [
-        ['PO 45120', 'Star tracker brackets, Vendor 12: promised Dec 12.'],
-        ['PO 45177', 'Thermal straps, Vendor 4: promised Dec 15.'],
+    { id: 'po-0', from: 'po', at: ago(1, 10, 3), text: 'Two POs are past their promised date', calls: calls.po, took: 9600,
+      run: { scheduled: true, findings: [
+        { level: 'action', title: 'PO 45120, star tracker brackets', text: 'Vendor 12 promised them for December 12.', actions: ['Ask Vendor 12 for a new ship date'], sources: [{ label: 'PO 45120', url: 'https://procurement.example.com/po/45120' }] },
+        { level: 'info', title: 'PO 45177, thermal straps', text: 'Vendor 4 promised them for December 15. They shipped yesterday.', sources: [{ label: 'PO 45177', url: 'https://procurement.example.com/po/45177' }] },
+      ] } },
+    { id: 'po-1', from: 'po', at: ago(0, 10, 3), text: 'Two late POs, same as yesterday', calls: calls.po, took: 9100,
+      run: { scheduled: true, open: [
+        { level: 'action', title: 'PO 45120, star tracker brackets: no new ship date' },
+        { level: 'info', title: 'PO 45177, thermal straps: shipped, not received yet' },
       ] } },
     { id: 'po-2', from: 'po', at: ago(0, 10, 4), text: 'I drafted an expedite note to Vendor 12 for the brackets. I\'ll send it from your Outlook once you say so.',
       approval: { title: 'Expedite PO 45120 with Vendor 12', meta: 'Asks for a new ship date · 1 recipient', state: null,
@@ -292,13 +311,30 @@ export const threads = {
         } } },
   ],
   ncr: [
-    { id: 'ncr-1', from: 'ncr', at: ago(0, 8, 6), text: 'One new NCR blocks a build.',
-      card: { title: 'Blocking NCRs', rows: [['NCR-2291', 'Reaction wheel mount, out of flatness. Blocks MO 7714. Owner: Dana (MRB).']] } },
-    { id: 'ncr-2', event: 'started', at: ago(0, 12, 0) },
-    { id: 'ncr-3', from: 'ncr', at: ago(0, 12, 0), live: true, calls: upTo(calls.ncr, 2, RUNNING) },
+    { id: 'ncr-1', from: 'ncr', at: ago(0, 8, 6), text: 'One NCR now blocks a build', unseen: true,
+      run: { scheduled: true, findings: [
+        { level: 'info', title: 'Two NCRs closed since yesterday', text: 'NCR-2270 and NCR-2274 were both used as is.', sources: [{ label: 'Manufacturo, closed NCRs' }] },
+        { level: 'urgent', title: 'NCR-2291 now blocks MO 7714', changed: true, text: 'The reaction wheel mount is out of flatness, and the build reached that step this morning.',
+          actions: ['Ask Dana (MRB) for the disposition today', 'Hold MO 7714 at step 40 until it\'s in'],
+          sources: [{ label: 'NCR-2291', url: 'https://manufacturo.example.com/ncr/2291' }, { label: 'Manufacturo, MO 7714' }] },
+        { level: 'action', title: 'NCR-2293 has no owner', text: 'Scratched connector on the star tracker harness. It doesn\'t block anything yet.',
+          actions: ['Assign someone to it'], sources: [{ label: 'NCR-2293', url: 'https://manufacturo.example.com/ncr/2293' }] },
+      ], open: [
+        { level: 'info', title: 'NCR-2279: waiting on re-inspection' },
+        { level: 'action', title: 'NCR-2284: the supplier\'s corrective action is late' },
+      ] } },
+    { id: 'ncr-3', from: 'ncr', at: ago(0, 12, 0), live: true, run: { scheduled: true }, calls: upTo(calls.ncr, 2, RUNNING) },
   ],
   standup: [
-    { id: 'standup-1', from: 'standup', at: ago(0, 9, 32), text: 'Notes from today\'s standup are saved to Team Notes in SharePoint.\n- Thermal vac slot moved to 1:00 PM. Owner: Priya.\n- Range safety brief draft due Thursday. Owner: you.\n- Harness rework parts arrive Monday. Owner: Sam.' },
+    { id: 'standup-1', from: 'standup', at: ago(0, 9, 32), text: 'Standup notes saved to Team Notes', unseen: true,
+      run: { scheduled: true, findings: [
+        { level: 'action', title: 'The range safety brief draft is yours', text: 'You took it in this morning\'s standup. It\'s due Thursday.', actions: ['Write the draft by Thursday'], sources: [{ label: 'Team Notes', url: 'https://sharepoint.example.com/team-notes' }] },
+        { level: 'info', title: 'Two actions for others', text: 'Priya tells the test team about the 1:00 PM slot. Sam receives the harness parts on Monday.' },
+      ] } },
+    { id: 'standup-2', from: 'standup', at: ago(0, 9, 33), text: 'Your brief outline still has last week\'s dates. I can update it.',
+      approval: { title: 'Update Range Safety Brief.docx', meta: 'Changes 2 lines · keeps a backup of the original', state: null,
+        doing: 'Saving', done: 'Saved', notDone: 'File not changed', failed: 'Couldn\'t save. The file is open in another program.', denyReply: 'OK, I\'ll leave the file as it is.',
+        preview: { rows: [['File', 'C:\\Users\\riley\\Documents\\Launch\\Range Safety Brief.docx'], ['Draft due', 'Monday → Thursday'], ['Next review', 'Not set → Thursday 10:00 AM']] } } },
   ],
   // Manage agents: the built-in manager's chat (no agent of its own, so no name or avatar over its messages).
   manager: [
@@ -337,23 +373,7 @@ export const audit = {
   card: { title: 'Audit · 10 agents', rows: [
     ['Contract Reader', 'Last run failed: Vendor 7 MSA.pdf was open in another program.'],
     ['Teams Digest', 'Schedule paused for 4 days.'],
-    ['Telemetry Watch', 'Asked for DuckDB, which isn\'t connected yet.'],
+    ['Telemetry Watch', 'Needs DuckDB, which isn\'t one of its data sources yet.'],
     ['Timesheet Helper', 'No runs in 2 weeks. Delete it, or give it a schedule?'],
   ] },
 };
-
-// Activity: agent results, newest first. unread: you haven't opened it or its agent's chat yet (counts in the sidebar).
-// msg: id of the message in the agent's thread that asks for something or failed; the row's tag follows it (itemState in ui.js).
-export const activity = [
-  { id: 'a8', agent: 'po', at: ago(0, 10, 4), title: 'Expedite note to Vendor 12', msg: 'po-2', unread: true },
-  { id: 'a11', agent: 'po', at: ago(0, 10, 3), title: 'Two POs are past their promised date', unread: true },
-  { id: 'a9', agent: 'standup', at: ago(0, 9, 32), title: 'Standup notes saved to Team Notes', unread: true },
-  { id: 'a1', agent: 'brief', at: ago(0, 7, 34), title: 'Two items need a reply before noon' },
-  { id: 'a2', agent: 'brief', at: ago(0, 7, 41), title: 'Reply to Ops', msg: 'brief-3' },
-  { id: 'a3', agent: 'jira', at: ago(1, 16, 2), title: 'Closed 6 stale tickets, 2 need your call', msg: 'jira-3', unread: true },
-  { id: 'a7', agent: 'telemetry', at: ago(1, 8, 31), title: 'Wants to connect DuckDB', msg: 'telemetry-2' },
-  { id: 'a4', agent: 'contracts', at: ago(4, 9, 0), title: 'Couldn\'t open Vendor 7 MSA.pdf', msg: 'contracts-1', unread: true },
-  { id: 'a5', agent: 'teams', at: ago(4, 12, 1), title: 'Digest of 3 channels' },
-  { id: 'a10', agent: 'eac', at: ago(4, 8, 5), title: '3 control accounts over 10% variance' },
-  { id: 'a6', agent: 'timesheet', at: ago(13, 15, 1), title: 'Timesheet draft ready, 40 hours' },
-];

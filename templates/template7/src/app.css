@@ -188,8 +188,8 @@ html[data-ready] .details .routine-sub {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
-/* The approval label and result, and the tool calls line, crossfade, both directions. */
-.thread[data-ready="true"] :is(.card-done, .approval .card-label, .tools-now) {
+/* The approval and run report labels, the result, and the tool calls line, crossfade, both directions. */
+.thread[data-ready="true"] :is(.card-done, .approval .card-label, .report .card-label, .tools-now) {
   transition: opacity var(--duration-medium) var(--ease-out), filter var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; filter: blur(2px); }
 }
@@ -254,7 +254,7 @@ html[data-ready] .details .routine-sub {
   .side-row:not([aria-current]):hover { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #0a0a0a 4%); }
   [data-theme="dark"] .side-row:not([aria-current]):hover { --dot-ring: color-mix(in srgb, var(--color-sidebar-tint), #fff 5%); }
 }
-/* New items you haven't seen: a number at a full row's right end, or on the avatar's top-right corner (pinned tiles, the
+/* What waits on you (waiting in ui.js): a number at a full row's right end, or on the avatar's top-right corner (pinned tiles, the
    icon rail). The bottom-right corner stays the state dot's. Display is held through the exit so the text beside it widens only once it's gone. */
 .count {
   flex: none; display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-full);
@@ -385,7 +385,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .messages > li + li { margin-top: 18px; }
 .messages > .msg[data-first="false"] { margin-top: 4px; }
 /* Optical: a card's drop shadow (0 2px 8px) shades ~4px under it, so the row after a card sits 4px further down
-   to read as the same gap as between bubbles. Connect cards end in a caption, not the card, so they're excluded. */
+   to read as the same gap as between bubbles. */
 .messages > li:has(> .msg-body > .result-card:last-child) + li { margin-top: 22px; }
 .messages > li:has(> .msg-body > .result-card:last-child) + .msg[data-first="false"] { margin-top: 8px; }
 /* Times, events and New start a block: 30px from the row above, 25px to the row below (edge to letters).
@@ -399,7 +399,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
   font-weight: var(--weight-regular); /* plain, like Grok Bot's markers */
   text-box: trim-both cap alphabetic; /* gap = visible space: no line-box air around the letters */
 }
-.msg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+.msg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; scroll-margin: 90px 0 36px; } /* margin: opened from Activity, it lands clear of the sticky header */
 .msg.solo { grid-template-columns: minmax(0, 1fr); }
 .msg-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .msg-who { font-weight: var(--weight-regular); margin-bottom: -4px; } /* names read like the sidebar's: regular, not bold */
@@ -420,10 +420,6 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .bubble li::marker { color: var(--color-text-secondary); }
 .mention { color: var(--color-text-accent); font-weight: var(--weight-semibold); }
 .msg.mine .mention { color: inherit; }
-.msg-body .checks { display: grid; gap: 4px; padding: 2px 0; }
-.msg-body .checks li { display: flex; gap: 8px; align-items: baseline; }
-.msg-body .checks svg { color: var(--color-text-success); flex: none; position: relative; top: 2px; }
-.msg-body .checks strong { font-weight: var(--weight-semibold); }
 /* Tool calls (ToolCalls.js): one quiet line over the answer, opening to the steps, each opening to its raw input and output.
    The line's text starts on the bubble's letters, 13px in. Its button is short, so its hover fill clears the name above and the bubble below. */
 .tools { width: min(560px, 100%); }
@@ -458,8 +454,8 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .manifest + .tool-none { margin-top: 6px; }
 .tools, .tool-step { scroll-margin: 78px 0 36px; } /* clear of the sticky header and the message box's fade */
 .thread[data-ready="true"] .tool-step { transition: opacity var(--duration-medium) var(--ease-out); @starting-style { opacity: 0; } }
-/* The answer landing under its calls arrives like a new message. --state: an approval card's own fade, which this would replace. */
-.thread[data-ready="true"] .tools ~ * {
+/* The answer landing under its calls arrives like a new message, and so does a run's report inside its card. --state: an approval card's own fade, which this would replace. */
+.thread[data-ready="true"] :is(.tools ~ :not(.report), .report:not([data-state="running"]) .report-body) {
   transition: opacity var(--duration-medium) var(--ease-out), transform var(--duration-medium) var(--ease-out), --state var(--duration-medium) var(--ease-out);
   @starting-style { opacity: 0; transform: translateY(8px); }
 }
@@ -538,11 +534,29 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 [data-theme="dark"] .setting-list:has(> [data-changed]) { background: #262e3d; } /* picked by eye: 12% blue, with the warmth it had over the orange wash */
 .setting-list > [data-changed] { padding-inline: 8px; }
 .approval .setting-list > [data-changed]:first-child, .setting-list:has(> [data-changed]) + .draft .setting-list > :first-child { border-top: 0; } /* no line along the panel's rounded edges */
-.connect { display: flex; align-items: center; gap: 14px; max-width: 560px; }
-.source-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-xl); background: var(--color-bg-tertiary); color: var(--tint); }
-.connect-text { flex: 1; min-width: 0; }
-.connect h3 { margin-bottom: 0; }
-.caption { font-size: var(--text-caption); color: var(--color-text-secondary); margin: -2px 0 0 16px; }
+/* Run report (RunReport.js): one card per run, from its start. Everything under the top line arrives together when the run ends. */
+.report { align-self: flex-start; width: min(560px, 100%); overflow-wrap: anywhere; }
+.report .card-label { display: flex; align-items: center; gap: 6px; color: var(--color-text-secondary); }
+.report[data-state="failed"] .card-label { color: var(--color-danger); }
+.report .card-top time { flex: none; font-size: var(--text-caption); color: var(--color-text-secondary); }
+.report .notice { margin-top: 8px; }
+.report .finding, .still-open { padding-top: 12px; margin-top: 12px; border-top: 0.5px solid var(--color-divider); }
+.report h4 { font-size: inherit; font-weight: var(--weight-semibold); }
+.finding-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.finding-head h4 { order: 1; flex-basis: 100%; } /* its own line, under the level and Changed */
+.finding-level { display: inline-flex; align-items: center; gap: 5px; }
+.finding-level, .finding-changed { font-size: var(--text-caption); font-weight: var(--weight-semibold); }
+.finding-changed { padding: 0 7px; border-radius: var(--radius-full); background: var(--color-bg-tertiary); } /* grey: blue is the level beside it */
+.finding-actions li > span { color: var(--color-text-secondary); }
+.finding > * + * { margin-top: 4px; }
+.finding-sources { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.finding-sources a { color: var(--color-text-accent); text-decoration: none; text-underline-offset: 2px; }
+.finding-sources a svg { margin-left: 3px; vertical-align: -1px; }
+@media (hover: hover) { .finding-sources a:hover { text-decoration: underline; } }
+.still-open h4 span { font-weight: var(--weight-regular); color: var(--color-text-secondary); }
+:is(.finding-actions, .still-open) li { display: flex; gap: 8px; }
+.still-open li { margin-top: 6px; }
+:is(.finding-actions, .still-open) li > span { flex: none; height: 1lh; display: inline-flex; align-items: center; }
 .new-divider {
   display: flex; align-items: center; gap: 12px;
   font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-accent);
@@ -674,13 +688,12 @@ textarea::placeholder, input::placeholder { color: var(--color-text-secondary); 
 }
 .segmented button[aria-checked="true"] { color: var(--color-text); }
 .activity { width: min(var(--chat-width), 100% - 48px); margin: 0 auto; padding: 24px 0 40px; display: grid; gap: 24px; }
-/* Activity's title sits in the page at title size; the toolbar keeps only the filter, on the right. */
+/* Activity's title sits in the page at title size. */
 .page-head { display: grid; gap: 4px; padding: 0 4px; }
 .page-head h1 {
   font-size: var(--text-title); line-height: var(--leading-title); letter-spacing: var(--tracking-title);
   font-weight: var(--weight-semibold); overflow-wrap: break-word; min-width: 0;
 }
-.toolbar > .segmented { margin-left: auto; }
 .group-title { font-size: var(--text-caption); line-height: var(--leading-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); padding: 0 4px 8px; }
 .group { background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 0.5px var(--color-ring); overflow: hidden; }
 [data-theme="dark"] .group { box-shadow: var(--shadow-raised); } /* Grok dark card edge: a solid #303030 line */
@@ -692,19 +705,14 @@ textarea::placeholder, input::placeholder { color: var(--color-text-secondary); 
 }
 .activity-row:focus-visible { outline-offset: -2px; }
 @media (hover: hover) { .activity-row:hover { background: var(--color-bg-hover); } }
-/* A new row: a dot on the avatar's top-right corner, where the sidebar's counts sit. */
-.activity-avatar { position: relative; display: block; }
-.activity-avatar .dot { position: absolute; top: -3px; right: -5px; width: 8px; height: 8px; background: var(--color-dot-info); box-shadow: 0 0 0 2px var(--dot-ring, var(--color-surface)); }
-@media (hover: hover) {
-  .activity-row:hover { --dot-ring: color-mix(in srgb, var(--color-surface), #0a0a0a 4%); }
-  [data-theme="dark"] .activity-row:hover { --dot-ring: color-mix(in srgb, var(--color-surface), #fff 6%); }
-}
 .activity-text { display: grid; min-width: 0; }
 .activity-agent { font-size: var(--text-caption); color: var(--color-text-secondary); }
 .activity-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activity-row time { grid-column: 4; font-size: var(--text-caption); color: var(--color-text-secondary); }
 .tag { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-waiting); }
 [data-tone="danger"] { color: var(--color-danger); }
+[data-tone="waiting"] { color: var(--color-waiting); }
+[data-tone="action"] { color: var(--color-text-accent); } /* yours to do; amber is an agent paused until you answer */
 [data-tone="success"] { color: var(--color-text-success); }
 [data-tone="muted"] { color: var(--color-text-secondary); }
 .empty { text-align: center; padding: 96px 24px; }
@@ -1348,7 +1356,6 @@ html[data-rail] {
   .composer { padding: 0 16px 12px; }
   .result-card dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .details { width: calc(100% - var(--sidebar-width)); }
-  .toolbar .segmented button { padding: 0 8px; }
   .field-row { grid-template-columns: minmax(0, 1fr) 120px; }
   .schedule-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .schedule-row > :first-child { grid-column: 1 / -1; }
@@ -1359,7 +1366,7 @@ html[data-rail] {
   .draft { transition-property: opacity; }
   :is(.btn.ghost, .tool-row) svg { transition: none !important; }
   .btn:active:not(:disabled), .send:active:not(:disabled), .icon-btn:active, .composer-tool:active:not(:disabled) { transform: none; }
-  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ *) { @starting-style { opacity: 0; transform: none; } }
+  .thread[data-ready="true"] :is(.msg, .day, .event, .thinking, .tools ~ :not(.report), .report:not([data-state="running"]) .report-body) { @starting-style { opacity: 0; transform: none; } }
   html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
   .sheet { @starting-style { opacity: 0; transform: none; } }
   .sheet[data-closing] { transform: none; }
@@ -1393,7 +1400,7 @@ html[data-rail] {
 @media (forced-colors: active) {
   /* Edges */
   :is(.btn, .icon-btn, .attach, .composer-tool, .send, .avatar-badge, .segmented, .switch, .tip,
-    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .callout, .app[data-overlay] .details) { border: 1px solid; }
+    .composer-box, .group, .toggle-row, .result-card, .welcome-grid > li, .danger-zone, .sheet, .signin-card, .palette, .menu, .peek, .notice, .callout, .finding-changed, .app[data-overlay] .details) { border: 1px solid; }
   .dot { background: CanvasText !important; &[data-status="paused"] { background: GrayText !important; } }
   /* On, chosen or highlighted. Opting out of the theme here drops the plate it paints behind text, so what's inside takes the row's colour. */
   :is(.side-row, .pin, .icon-btn, .day-row button):is([aria-current="page"], [aria-pressed="true"]),

@@ -8,6 +8,15 @@
         "value": "geist",
         "createdAt": "2026-12-31T10:05:58.960Z",
         "reason": "user confirmed: picked Geist for template7 on 2026-12-19 from a 6-font trial (project memory template7-font-geist)"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template7/test/run-report.html"
+        ],
+        "createdAt": "2027-01-01T00:23:43.945Z",
+        "reason": "Claude: false positive. The test page has no animation of its own; the shared app.css blinks a dot only while an agent is really running, and the report card's dot is still."
       }
     ]
   }

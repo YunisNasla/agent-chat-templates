@@ -3,11 +3,13 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, handle, mentionAt, usePresence, clock, when, stamp, EASE, still } from '../ui.js';
 import { agentChange } from './AgentChange.js';
 import { ToolCalls } from './ToolCalls.js';
+import { RunReport } from './RunReport.js';
 
 const MANAGER = { id: 'manager', name: 'Manager' };
 
 // manager: the Manage agents chat, with the built-in manager. It has no agent record, no Details and no name over its messages.
-export function Conversation({ agent, room, manager, agents, messages, typing, drafts, detailsOpen, defaultModel, actions }) {
+// item: the message an Activity row stands for; the chat opens at it instead of at the end.
+export function Conversation({ agent, room, manager, agents, messages, typing, drafts, detailsOpen, defaultModel, item, actions }) {
   const key = agent ? agent.id : manager ? 'manager' : 'room:' + room.id;
   const name = agent ? agent.name : manager ? 'Manage agents' : room.name;
   const scroller = useRef(null);
@@ -33,6 +35,12 @@ export function Conversation({ agent, room, manager, agents, messages, typing, d
     count.current = messages.length;
     dots.current = typing === key;
     if (!near && !mine && !started) return;
+    const target = !ready && item && document.getElementById('msg-' + item);
+    if (target) {
+      target.scrollIntoView({ behavior: 'instant' });
+      seen.current = el.scrollTop + el.clientHeight;
+      return;
+    }
     el.scrollTo({ top: el.scrollHeight, behavior: ready ? 'smooth' : 'instant' });
     seen.current = el.scrollHeight;
   }, [messages.length, grown, typing === key]);
@@ -113,7 +121,6 @@ function Text({ text }) {
 // The next run is only mentioned while it is still to come.
 function eventText({ event, at, names, next }) {
   const time = clock(at);
-  if (event === 'started') return `Run started ${time}`;
   if (event === 'stopped') return `Stopped ${names ? `${names} ` : ''}by you, ${time}${next > Date.now() ? `. Next run ${when(next)} is still on.` : ''}`;
   return `Schedule ${event} by you, ${time}`; // paused, resumed
 }
@@ -124,22 +131,15 @@ function Message({ m, first, sender, solo, thread, agent, agents, defaultModel, 
   if (!m.from) return null; // a time-only row: its header is all it shows
   if (m.from === 'me') return html`<li class="msg mine" data-first=${first} data-tint=${agent?.tint}><div class="bubble"><${Text} text=${m.text} /></div><span class="sr-only">sent ${clock(m.at)}</span></li>`;
   const isAgent = !!sender.icon;
-  const connected = m.connect && sender.sources?.includes(m.connect.source);
   // solo: one agent (or the manager) in the chat: no picture, name or time over its messages
   return html`
-    <li class=${solo ? 'msg solo' : 'msg'} data-first=${first}>
+    <li class=${solo ? 'msg solo' : 'msg'} id=${'msg-' + m.id} data-first=${first}>
       ${!solo && (first ? (isAgent ? html`<${Avatar} agent=${sender} size=${30} />` : html`<${PersonAvatar} person=${sender} size=${30} />`) : html`<span></span>`)}
       <div class="msg-body">
         ${!solo && first ? html`<p class="msg-who">${sender.name}<time>${clock(m.at)}</time></p>` : html`<span class="sr-only">${sender.name}, ${clock(m.at)}</span>`}
         ${m.calls && html`<${ToolCalls} m=${m} />`}
-        ${m.error
-          ? html`<div class="notice" role="alert"><${Icon} name="circle-alert" /><p>${m.text}</p>
-              ${agent && agent.status !== 'running' && html`<button class="btn secondary small" onClick=${() => actions.runNow(agent.id)}>Run again</button>`}</div>`
+        ${m.run ? html`<${RunReport} m=${m} onRunAgain=${agent && agent.status !== 'running' ? () => actions.runNow(agent.id) : null} />`
           : m.text && html`<div class="bubble"><${Text} text=${m.text} /></div>`}
-        ${m.checks && html`
-          <ul class="checks" aria-label="Done">
-            ${m.checks.map(([label, rest]) => html`<li><${Icon} name="check" size=${14} /><span><strong>${label}</strong> ${rest}</span></li>`)}
-          </ul>`}
         ${m.card && html`
           <section class="result-card" aria-label=${m.card.title}>
             <h3>${m.card.title}</h3>
@@ -147,15 +147,6 @@ function Message({ m, first, sender, solo, thread, agent, agents, defaultModel, 
           </section>`}
         ${m.approval && html`<${Approval} a=${m.approval.change ? { ...m.approval, ...agentChange(m.approval, agents, defaultModel) } : m.approval} id=${'approval-' + m.id} onAnswer=${(choice) => actions.approve(thread, m.id, choice)}
           onEdit=${() => actions.editChange(thread, m.id)} onToggle=${() => actions.toggleCard(thread, m.id)} />`}
-        ${m.connect && html`
-          <section class="result-card connect" aria-label=${m.connect.name}>
-            <span class="source-icon" data-tint=${sender.tint}><${Icon} name="database" size=${24} /></span>
-            <span class="connect-text"><h3>${m.connect.name}</h3><span class="card-meta">${m.connect.desc}</span></span>
-            <button class="btn primary small" disabled=${connected} onClick=${() => actions.connect(thread, m.id)}>
-              ${connected ? 'Connected' : 'Connect'}
-            </button>
-          </section>
-          <p class="caption">${m.connect.note}</p>`}
       </div>
     </li>`;
 }

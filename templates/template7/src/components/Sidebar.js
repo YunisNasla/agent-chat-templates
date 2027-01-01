@@ -61,7 +61,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
   const on = (kind, id) => view.kind === kind && view.id === id;
   const pinned = agents.filter((a) => a.pinned).sort((a, b) => a.pinned - b.pinned);
   const rest = agents.filter((a) => !a.pinned && !a.deleted);
-  const unread = (id) => items.filter((i) => i.unread && (!id || i.agent === id)).length; // no id: every agent's
+  const waits = (id) => items.filter((i) => !id || i.agent === id).length; // no id: every agent's
   const go = (next) => () => { hidePeek(); actions.open(next); };
 
   const scroll = useRef(null);
@@ -180,7 +180,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
               <li key=${a.id} data-flip=${'pin-' + a.id}>
                 <button class="pin" data-tint=${a.tint} aria-current=${on('agent', a.id) ? 'page' : null} ...${peekOn('agent', a)}
                   onClick=${go({ kind: 'agent', id: a.id })} onContextMenu=${openMenu('agent', a)}>
-                  <span class="pin-avatar" data-flip=${'avatar-' + a.id}><${Avatar} agent=${a} size=${48} /><${StatusDot} status=${headerStatus(a, threads[a.id]).state} /><${Count} n=${unread(a.id)} /></span>
+                  <span class="pin-avatar" data-flip=${'avatar-' + a.id}><${Avatar} agent=${a} size=${48} /><${StatusDot} status=${headerStatus(a, threads[a.id]).state} /><${Count} n=${waits(a.id)} /></span>
                   <span class="pin-name flip-fade">${a.name}</span>
                   <span class="sr-only">, ${headerStatus(a, threads[a.id]).text}, ${lastSaid(a, threads[a.id])}</span>
                 </button>
@@ -190,7 +190,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
         <button class="side-row" data-flip="activity" aria-current=${view.kind === 'activity' ? 'page' : null} title="Activity" onClick=${go({ kind: 'activity' })}>
           <span class="side-icon"><${Icon} name="activity" /></span>
           <span class="side-name">Activity</span>
-          <${Count} n=${unread()} />
+          <${Count} n=${waits()} />
         </button>
         <button class="side-row" data-flip="manager" aria-current=${view.kind === 'manager' ? 'page' : null} title="Manage agents" onClick=${go({ kind: 'manager' })}>
           <span class="side-icon"><${Icon} name="settings-2" /></span>
@@ -228,7 +228,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
                   ${rail && html`<span class="sr-only">, ${headerStatus(a, threads[a.id]).text}, </span>`}
                   ${lastSaid(a, threads[a.id])}
                 </span>
-                <${Count} n=${unread(a.id)} />
+                <${Count} n=${waits(a.id)} />
               </button>
             </li>`)}
         </ul>
