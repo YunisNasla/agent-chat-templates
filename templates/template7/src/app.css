@@ -1060,6 +1060,50 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 .account .source-desc { overflow-wrap: anywhere; }
 .account-actions { display: flex; align-items: center; gap: 8px; }
 
+/* ---------- Guided tour (Tour.js) ----------
+   One card on top of everything. In a wide window it sits 24px right of the card it has opened: New agent (820px) and the
+   tour card (340px) are centred as a pair, and Settings (560px) moves to the same 24px. Its own spot never changes, so Next
+   stays under the pointer; longer text grows upward. */
+.sheet.tour { width: min(340px, 100vw - 32px); padding: 12px 20px 20px; overflow-y: auto; }
+.tour:not([data-place="center"])::backdrop { opacity: 0; } /* the card it opened brings its own dim */
+.tour[data-place="under"] { inset: calc(anchor(bottom) + 14px) auto auto max(16px, anchor(left)); margin: 0; position-anchor: --tour; }
+.tour[data-place="beside"] { inset: auto calc(50vw - 592px) max(16px, 50vh - 160px) auto; margin: 0; }
+.tour-top { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.tour-top .btn { margin-right: -12px; padding: 0 12px; }
+.tour h2 { outline: none; font-size: var(--text-body); line-height: var(--leading-body); letter-spacing: var(--tracking-body); font-weight: var(--weight-semibold); }
+.tour-text { margin-top: 4px; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); @starting-style { opacity: 0; translate: 0 6px; } } /* as .card-page-inner */
+.tour-text p { margin-top: 10px; color: var(--color-text-secondary); text-wrap: pretty; }
+.tour strong { font-weight: var(--weight-semibold); color: var(--color-text); }
+.tour-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+/* The part it covers. The outline fades in as focus rings do, and takes the part's own corners. Several stacked parts of an
+   agent page share one, drawn from the first's top to the last's bottom. */
+[data-tour] { scroll-margin: 12px; }
+:where([data-tour]) { border-radius: var(--radius-md); }
+[data-tour="only"], .card-page-inner:has(> [data-tour="first"])::after {
+  outline: 2px solid var(--color-focus); outline-offset: 6px; animation: tour-outline var(--duration-fast) var(--ease-standard);
+}
+:is([data-tour="only"], [data-tour="first"]) { anchor-name: --tour; }
+[data-tour="last"] { anchor-name: --tour-last; }
+.card-page-inner:has(> [data-tour="first"]) {
+  position: relative;
+  &::after { content: ""; position: absolute; inset: anchor(--tour top) 0 anchor(--tour-last bottom); border-radius: var(--radius-md); pointer-events: none; }
+}
+@keyframes tour-outline { from { outline-color: transparent; } }
+.app[data-tour-on] > .settings .sheet-body { padding-top: 12px; } /* room for the outline above Account */
+.app[data-tour-on] > .sheet:not(.tour) { translate: var(--tour-shift, -182px) 0; }
+.sheet.settings { --tour-shift: -52px; }
+@media (max-width: 1219px) { /* too narrow for both side by side: the tour card goes underneath */
+  .app[data-tour-on] > .sheet:not(.tour) { translate: none; margin-top: 16px; max-height: calc(100vh - 292px); }
+  .app[data-tour-on] > .agent-card { height: calc(100vh - 292px); }
+  .tour[data-place="beside"] { inset: auto 0 16px; margin: 0 auto; width: min(560px, 100vw - 32px); max-height: 244px; } /* wider, so the longest text fits */
+}
+/* Create an agent ↔ New agent: the dim holds steady while one card gives way to the other. The new card opens one frame
+   after the old one goes (useSheet), and the tour's own dim fills that frame. */
+.app[data-tour-on="swap"] > .tour::backdrop { transition: none; }
+.app[data-tour-on="swap"]:not(:has(> .sheet[open]:not(.tour))) > .tour::backdrop { opacity: 1; }
+.sheet[data-closing="hold"]::backdrop { opacity: 1; }
+.app[data-tour-on="swap"] > .sheet:not(.tour)::backdrop { @starting-style { opacity: 1; } }
+
 /* ---------- Agent card (AgentSheet.js): a nav column of pages beside one page at a time ----------
    Fixed size, so switching pages never resizes the card. The nav is the sidebar in miniature. */
 .agent-card { width: min(820px, 100vw - 32px); height: min(680px, 100vh - 32px); max-height: none; }
@@ -1375,6 +1419,7 @@ html[data-rail] {
   html[data-ready] .toolbar .status-text { @starting-style { opacity: 0; filter: blur(2px); transform: none; } }
   .sheet { @starting-style { opacity: 0; transform: none; } }
   .sheet[data-closing] { transform: none; }
+  .tour-text { @starting-style { opacity: 0; translate: none; } }
   .signin-card { @starting-style { opacity: 0; transform: none; } }
   .sheet.confirm { @starting-style { opacity: 0; transform: none; } }
   .details { @starting-style { opacity: 0; transform: none; } }
@@ -1414,6 +1459,7 @@ html[data-rail] {
     forced-color-adjust: none; background: Highlight !important; color: HighlightText !important;
     & :not(.tip) { color: inherit; }
   }
+  [data-tour="only"], .card-page-inner:has(> [data-tour="first"])::after { outline-color: Highlight; }
   .setting-list > [data-changed] { outline: 2px solid Highlight; outline-offset: -2px; }
   .avatar, .tint-choice span[data-tint] { forced-color-adjust: none; } /* here the colour is the information */
   svg:not(.avatar), .tip { forced-color-adjust: auto; }

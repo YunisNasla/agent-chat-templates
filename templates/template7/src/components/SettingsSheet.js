@@ -21,12 +21,12 @@ const Section = ({ title, children }) => html`<section class="card-section"><h3 
 const Note = ({ icon, children }) => html`<div class="callout"><${Icon} name=${icon} /><p>${children}</p></div>`;
 
 // The gear at the top of the sidebar. Everything here applies at once, so there is no footer. Same dialog and exit as RoomSheet (.sheet in app.css).
-// shortcut: Launch Tutorial does nothing yet; give it an onClick once the guided tour exists.
 export function SettingsSheet({ atKey, hasKey, account, theme, accent, defaultModel, actions, onClose }) {
   const [apiKey, setApiKey] = useState(''); // only what's being typed: the stored key never reaches the page
   const [saved, setSaved] = useState(false);
   const [folderError, setFolderError] = useState('');
-  const { leave, props } = useSheet(() => { finishKey(); onClose(); }); // closed mid-typing: still saved
+  const done = () => { finishKey(); onClose(); }; // closed mid-typing: still saved
+  const { close, leave, props } = useSheet(done);
   const out = account.state === 'out';
 
   // The key saves itself 0.8s after the last keystroke, and at once on Enter or on leaving the box, which then goes back to dots.
@@ -122,7 +122,7 @@ export function SettingsSheet({ atKey, hasKey, account, theme, accent, defaultMo
 
           <${Section} title="Help">
             <p class="section-intro">New here? Take the guided tour of settings and agent setup. It opens the real screens and points out what each choice does.</p>
-            <button type="button" class="btn secondary"><${Icon} name="graduation-cap" />Launch Tutorial</button>
+            <button type="button" class="btn secondary" onClick=${() => close(() => { done(); actions.startTour(); })}><${Icon} name="graduation-cap" />Launch Tutorial</button>
           <//>
         </div>
       </form>

@@ -15,6 +15,7 @@ import { AgentSheet, fieldsOf, problems } from './components/AgentSheet.js';
 import { proposed, changedFields } from './components/AgentChange.js';
 import { RoomSheet } from './components/RoomSheet.js';
 import { SettingsSheet } from './components/SettingsSheet.js';
+import { Tour, STEPS } from './components/Tour.js';
 import { CommandBar } from './components/CommandBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
 import { nextRun, usePresence, waiting, held, MAX_PINS } from './ui.js';
@@ -39,6 +40,7 @@ function App() {
   const [roomSheet, setRoomSheet] = useState(null); // { room } to edit, { room: null } to create
   const [settings, setSettings] = useState(false); // the Settings card is open: true, or 'key' to start in the API key box
   const [updating, setUpdating] = useState(query.has('update')); // the Update available card is open
+  const [tour, setTour] = useState(fresh && !localStorage.getItem('sa4-tour') ? { step: 0 } : null); // the guided tour's card: { step, swap } (Tour.js)
   const [account, setAccount] = useState(demo.account);
   const [hasKey, setHasKey] = useState(demo.connection.hasKey); // whether one is stored; never the key itself
   const [defaultModel, setDefaultModel] = useState(demo.MODELS[0][0]); // for agents and rooms that don't pick their own
@@ -305,6 +307,7 @@ function App() {
     toggleDetails() { setOverlay(!wide.matches); localStorage.setItem('sa4-details', details.toggle()); },
     pickTheme(t) { localStorage.setItem('sa4-theme', t); flipTheme(); },
     pickAccent(a) { localStorage.setItem('sa4-accent', a); flipTheme(); setAccent(a); },
+    startTour() { setTour({ step: 0 }); },
     openSettings() { setSettings(true); },
     addKey() { setSettings('key'); },
     keySaved() { setHasKey(true); },
@@ -330,8 +333,11 @@ function App() {
   const items = waiting(live, threads);
   const pinFull = live.filter((a) => a.pinned).length >= MAX_PINS;
 
+  const stop = tour && STEPS[tour.step];
+  const card = sheet ?? (stop?.at === 'agent' ? { agent: null } : null);
+
   return html`
-    <div class="app" data-details=${showDetails && !details.closing} data-overlay=${overlay || null}>
+    <div class="app" data-details=${showDetails && !details.closing} data-overlay=${overlay || null} data-tour-on=${tour ? (tour.swap ? 'swap' : '') : null}>
       <${Sidebar} agents=${agents} items=${items} threads=${threads} rooms=${rooms} view=${view} hasKey=${hasKey} actions=${actions} />
       <main class="main"><${ErrorBoundary} key=${view.kind + view.id}>
         ${view.kind === 'welcome' ? html`<${Welcome} actions=${actions} />`
@@ -346,15 +352,16 @@ function App() {
       ${showDetails && html`<${Details} closing=${details.closing} agent=${agent} room=${room} agents=${agents} defaultModel=${defaultModel} actions=${actions} />`}
       <${Resizer} side="sidebar" />
       ${showDetails && !details.closing && !overlay && html`<${Resizer} side="details" />`}
-      ${sheet && html`<${AgentSheet} agent=${sheet.agent} draft=${sheet.draft} proposal=${sheet.proposal} handoff=${sheet.handoff} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${sheet.proposal ? (values) => actions.saveChange(sheet.proposal, values) : actions.save}
+      ${card && html`<${AgentSheet} agent=${card.agent} draft=${card.draft} proposal=${card.proposal} handoff=${card.handoff} tourPage=${stop?.page} agents=${live} defaultModel=${defaultModel} pinFull=${pinFull} onSave=${card.proposal ? (values) => actions.saveChange(card.proposal, values) : actions.save}
         onDelete=${(id) => { actions.remove(id); setSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setSheet(null)} />`}
-      ${starting && html`<${StartPicker} onPick=${(draft) => setSheet({ agent: null, draft, handoff: true })} onClose=${() => setStarting(false)} />`}
+      ${(starting || stop?.at === 'start') && html`<${StartPicker} onPick=${(draft) => setSheet({ agent: null, draft, handoff: true })} onClose=${() => setStarting(false)} />`}
       ${roomSheet && html`<${RoomSheet} room=${roomSheet.room} rooms=${rooms} agents=${live} defaultModel=${defaultModel} onSave=${actions.saveRoom}
         onDelete=${(id) => { actions.removeRoom(id); setRoomSheet(null); requestAnimationFrame(() => document.querySelector('[data-flip="activity"]')?.focus()); }}
         onClose=${() => setRoomSheet(null)} />`}
-      ${settings && html`<${SettingsSheet} atKey=${settings === 'key'} hasKey=${hasKey} account=${account} theme=${theme} accent=${accent} defaultModel=${defaultModel} actions=${actions} onClose=${() => setSettings(false)} />`}
+      ${(settings || stop?.at === 'settings') && html`<${SettingsSheet} atKey=${settings === 'key'} hasKey=${hasKey} account=${account} theme=${theme} accent=${accent} defaultModel=${defaultModel} actions=${actions} onClose=${() => setSettings(false)} />`}
       ${palette.open && html`<${CommandBar} closing=${palette.closing} agents=${live} threads=${threads} rooms=${rooms} theme=${theme} actions=${actions} onClose=${palette.hide} />`}
+      ${tour && html`<${Tour} step=${tour.step} onStep=${(step, swap) => setTour({ step, swap })} onEnd=${() => { localStorage.setItem('sa4-tour', 'done'); setTour(null); }} />`}
     </div>`;
 }
 

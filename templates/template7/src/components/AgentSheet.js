@@ -112,13 +112,15 @@ const RowSelect = ({ id, label, ...props }) => html`
 
 const Callout = ({ children }) => html`<div class="callout"><${Icon} name="info" /><p>${children}</p></div>`;
 
+// tourPage: the page the guided tour is on (Tour.js), over whichever tab was picked.
 // proposal: the values belong to an approval card, and Save only updates that card. Nothing here may touch the agent itself.
-export function AgentSheet({ agent, draft, proposal, handoff, agents, defaultModel, pinFull, onSave, onDelete, onClose }) {
+export function AgentSheet({ agent, draft, proposal, handoff, tourPage, agents, defaultModel, pinFull, onSave, onDelete, onClose }) {
   const [confirming, setConfirming] = useState(false);
   const pageRef = useRef(null);
   // A new agent starts on a random color (or a welcome template's name, description, Roxie and color); editing keeps the agent's own, and fields it lacks take the defaults.
   const [v, setV] = useState(() => agent ? { ...BLANK, ...agent } : { ...BLANK, tint: TINTS[Math.floor(Math.random() * TINTS.length)], ...draft });
-  const [page, setPage] = useState('general');
+  const [picked, setPage] = useState('general');
+  const page = tourPage ?? picked;
   // Keyboard page changes skip the slide and fade: they repeat quickly and should feel instant.
   const [instant, setInstant] = useState(false);
   const [errors, setErrors] = useState({}); // { field: message }, plus folders and skillsFolder for their buttons
