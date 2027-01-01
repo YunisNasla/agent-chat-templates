@@ -151,6 +151,10 @@ html[data-resizing]:not([data-snap]) .app { transition: none; }
   .btn.soft:hover { background: var(--color-bg-active); }
   .btn.ink:hover { background: var(--color-confirm-hover); }
 }
+/* A filled button's letters sit on its fill, not on the page, so they take that ground's weights (tokens.css). Primary and ink
+   fills are dark in light mode and light in dark mode; the red and the approval card's blue are dark enough in both. */
+.btn:is(.primary, .ink, .danger) { --weight-regular: var(--weight-regular-on-dark); font-weight: var(--weight-regular); }
+[data-theme="dark"] .btn:is(.primary, .ink) { --weight-regular: var(--weight-regular-on-light); }
 .btn.small { height: 32px; padding: 0 12px; font-size: var(--text-caption); }
 @media (hover: hover) {
   .btn.primary:hover:not(:disabled) { background: var(--color-primary-hover); }
@@ -410,7 +414,10 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 /* Yours carries Grok's faint top-to-bottom sheen (the *-sheen tokens). In an agent's chat it and the send button take the agent's
    bubble shade, with white text. Rooms (no agent), ink agents and the Neutral accent (Settings) keep the default. The send button
    stays flat so it keeps its grey → color fade. */
-.msg.mine .msg-text { background: var(--color-bubble-user-sheen); color: var(--color-bubble-user-ink); }
+.msg.mine .msg-text {
+  background: var(--color-bubble-user-sheen); color: var(--color-bubble-user-ink);
+  --weight-regular: var(--weight-regular-on-dark); --weight-semibold: var(--weight-semibold-on-dark); font-weight: var(--weight-regular); /* light letters in both themes */
+}
 :root:not([data-accent="black"]) .msg.mine[data-tint]:not([data-tint="ink"]) .msg-text { background: var(--bubble-sheen); color: var(--bubble-ink); }
 .msg-text :is(p, li) { white-space: pre-line; }
 .msg-text h3 { font-size: inherit; line-height: var(--leading-body-sm); font-weight: var(--weight-semibold); margin-bottom: -6px; }
@@ -484,7 +491,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
   content: ""; position: absolute; inset: 0; z-index: var(--layer-below); pointer-events: none;
   background: linear-gradient(color-mix(in srgb, var(--state) 6%, transparent), transparent 70%);
 }
-.approval .btn.primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.approval .btn.primary { background: var(--color-accent); color: var(--color-accent-ink); --weight-regular: var(--weight-regular-on-dark); }
 .approval .card-actions .btn:is(.primary, .deny) { padding: 0 14px; } /* Approve / Deny */
 /* Deny: a "no", not a delete, so it rests grey, leaving Approve the only colored button, and shows the notices' red tint on hover. */
 .btn.deny { background: var(--color-secondary); }

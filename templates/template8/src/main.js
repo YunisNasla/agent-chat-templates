@@ -20,6 +20,7 @@ import { CommandBar } from './components/CommandBar.js';
 import { FindBar } from './components/FindBar.js';
 import { Resizer } from './components/Resizer.js'; // also sets the rail before first paint
 import { nextRun, usePresence, waiting, held, MAX_PINS } from './ui.js';
+import { fitTextWeights } from './text-weight.js';
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const wide = matchMedia('(min-width: 1181px)'); // Details fits beside the chat (app.css)
@@ -368,6 +369,7 @@ function App() {
     </div>`;
 }
 
+await fitTextWeights(); // before the first paint, or the text would change weight on screen
 render(html`<${ErrorBoundary}><${App} /><//>`, document.getElementById('app'));
 // Status changes animate only after the first paint.
 requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.dataset.ready = ''; }));

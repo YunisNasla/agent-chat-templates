@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Text weight checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>
+    body { overflow: auto; }
+    main { padding: 24px; display: grid; gap: 24px; max-width: 760px; }
+    section { padding: 16px; border-radius: var(--radius-xl); background: var(--color-bg); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
+    section div { display: grid; grid-template-columns: 190px 1fr; align-items: center; min-height: 32px; }
+    section span { font-size: var(--text-caption); color: var(--color-text-secondary); }
+    #out { margin: 0; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "../vendor/preact.mjs",
+      "preact/hooks": "../vendor/preact-hooks.mjs",
+      "htm": "../vendor/htm.mjs",
+      "htm/preact": "../vendor/htm-preact.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main><pre id="out">Running…</pre></main>
+  <script type="module">
+    // Checks src/text-weight.js and shows its effect. On Windows: this PC's real text, before and after. Anywhere else: a preview
+    // of Windows, from the formula its browsers use. Serve the template and open this page; it prints pass or fail.
+    import { ink, matchWeight, fitTextWeights } from '../src/text-weight.js';
+    import { token } from '../src/ui.js';
+
+    const windows = /Windows/.test(navigator.userAgent), dpr = devicePixelRatio;
+    const GROUNDS = [['light', 'black'], ['dark', 'white']], NAMES = ['regular', 'semibold'];
+    const lines = [], percent = (x) => `${x < 0 ? '' : '+'}${Math.round(x * 100)}%`;
+    const check = (what, ok, got) => lines.push(`${ok ? 'pass' : 'FAIL'}  ${what}${got ? `: ${got}` : ''}`);
+
+    // Skia's correction (SkMaskGamma.cpp) with Chromium's Windows settings: contrast 1, sRGB. s is the letters' brightness, 0 to 1.
+    const lin = (x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    const enc = (x) => (x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055);
+    const windowsTable = (s, d = 1 - s) => Float32Array.from({ length: 256 }, (_, i) => {
+      const a = i / 255, boosted = a + (1 - a) * a * lin(d);
+      return (enc(lin(s) * boosted + lin(d) * (1 - boosted)) - d) / (s - d);
+    });
+    const TABLE = { black: windowsTable(0), white: windowsTable(1) };
+    const PLAIN = Float32Array.from({ length: 256 }, (_, i) => i / 255);
+
+    // One row: a label and a line of text. Without a table it is real page text; with one, a canvas drawn as that table says.
+    const TEXT = 'The weekly report is ready. Three approvals need you.';
+    function row(label, weight, color, table) {
+      const el = document.createElement('div'), name = document.createElement('span');
+      name.textContent = label;
+      el.append(name);
+      if (!table) {
+        const text = document.createElement('p');
+        text.textContent = TEXT;
+        text.style.fontWeight = weight;
+        el.append(text);
+        return el;
+      }
+      const c = document.createElement('canvas'), pen = c.getContext('2d'), px = token('--text-body-sm') * dpr;
+      c.width = 480 * dpr; c.height = 24 * dpr;
+      c.style.cssText = 'width: 480px; height: 24px';
+      Object.assign(pen, { font: `${weight} ${px}px Geist`, fillStyle: color, textRendering: 'geometricPrecision' });
+      pen.fillText(TEXT, 0, 17 * dpr);
+      const image = pen.getImageData(0, 0, c.width, c.height);
+      for (let i = 3; i < image.data.length; i += 4) image.data[i] = Math.round(table[image.data[i]] * 255);
+      pen.putImageData(image, 0, 0);
+      el.append(c);
+      return el;
+    }
+
+    try {
+      const loaded = await document.fonts.load('15px Geist');
+      check('Geist is loaded', loaded.length > 0);
+      const design = Object.fromEntries(NAMES.map((n) => [n, token(`--weight-${n}-on-light`)]));
+      const size = token('--text-body-sm');
+      check('large letters take the same ink in black and white', Math.abs(ink(design.regular, 300, 'black') / ink(design.regular, 300, 'white') - 1) < 0.005);
+      if (!windows) {
+        check('the formula: half a pixel becomes 46% in black, 74% in white',
+          Math.abs(TABLE.black[128] - 0.46) < 0.01 && Math.abs(TABLE.white[128] - 0.74) < 0.01, `${TABLE.black[128].toFixed(3)}, ${TABLE.white[128].toFixed(3)}`);
+      }
+
+      // On Windows, this screen's scaling, measured. Elsewhere, every scaling, worked out.
+      for (const scale of windows ? [dpr] : [1, 1.25, 1.5, 2]) {
+        for (const [, color] of GROUNDS) for (const name of NAMES) {
+          const px = size * scale, table = windows ? undefined : TABLE[color], target = ink(design[name], 300, color);
+          const off = (w) => ink(w, px, color, table) / target - 1;
+          const fitted = matchWeight(design[name], px, color, table), before = off(design[name]), after = off(fitted);
+          // Letters that come out thin are left as designed, so only too heavy, or made too thin, is a failure.
+          const lightest = fitted <= 302; // as light as it goes, so some of the extra ink stays
+          check(`${Math.round(scale * 100)}%, ${color} ${name}: ${design[name]} → ${fitted}`, (after < 0.04 || (lightest && after < before)) && (fitted === design[name] || after > -0.04),
+            `ink ${percent(before)} → ${percent(after)}${lightest ? ' (lightest allowed)' : ''}`);
+        }
+      }
+
+      const start = performance.now();
+      await fitTextWeights();
+      const took = Math.round(performance.now() - start);
+      const live = GROUNDS.flatMap(([ground]) => NAMES.map((n) => token(`--weight-${n}-on-${ground}`)));
+      if (!windows) check('weights stay as designed off Windows', String(live) === [design.regular, design.semibold, design.regular, design.semibold].join(), live.join(', '));
+      lines.push('', `Weights in use: ${live[0]} and ${live[1]} on light, ${live[2]} and ${live[3]} on dark (took ${took} ms)`,
+        `Scaling: ${Math.round(dpr * 100)}%. Window: ${innerWidth} × ${innerHeight}. Screen: ${screen.width} × ${screen.height}`,
+        `The system reports a ${matchMedia('(color-gamut: p3)').matches ? 'wide-color' : 'standard-color'} screen. Contrast theme: ${matchMedia('(forced-colors: active)').matches ? 'on' : 'off'}`);
+
+      for (const [ground, color] of GROUNDS) {
+        const el = document.createElement('section');
+        el.dataset.theme = ground;
+        for (const name of NAMES) {
+          const title = name[0].toUpperCase() + name.slice(1), table = windows ? undefined : TABLE[color];
+          if (!windows) el.append(row(`${title}, as designed`, design[name], color, PLAIN));
+          el.append(row(`${title}, Windows before`, design[name], color, table), row(`${title}, Windows after`, matchWeight(design[name], size * dpr, color, table), color, table));
+        }
+        document.querySelector('main').append(el);
+      }
+    } catch (err) { lines.push(`FAIL  ${err.stack ?? err}`); }
+    document.getElementById('out').textContent = lines.join('\n');
+  </script>
+</body>
+</html>

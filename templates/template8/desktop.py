@@ -1,4 +1,5 @@
 """Opens the app in a desktop window: pip install -r requirements.txt, then python desktop.py"""
+import ctypes
 import logging
 import os
 import re
@@ -81,6 +82,10 @@ def main():
     # pywebview's own errors land here too. backslashreplace: half an emoji in a page error must not lose the entry.
     logging.basicConfig(format='%(asctime)s %(levelname)s %(message)s', handlers=[RotatingFileHandler(
         DATA / 'space-agents.log', maxBytes=1_000_000, backupCount=3, encoding='utf-8', errors='backslashreplace')])
+    if os.name == 'nt':
+        # Redraw at each monitor's own scale (per-monitor v2). pywebview asks for one scale for all of them, which blurs the text
+        # on the others; the first call wins.
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     window = webview.create_window('Space Agents', str(INDEX), width=1280, height=800, min_size=(640, 540),
                                    background_color=background(), text_select=True, zoomable=True)
     # Not js_api=: that lets the page call through any attribute, such as read_skills.__globals__, and skip the folder check.

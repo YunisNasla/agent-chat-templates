@@ -128,7 +128,7 @@
   --gear-shade: #000000;      /* mixed into the agent's tint for the shaded side of its gear */
   --hardhat-ridge: #6e6e6e;   /* black has no darker shade, so the black hard hat's ridge and brim go grey (light mode) */
 
-  /* Type (Apple scale). The bundled Geist everywhere, so Mac and Windows render the same.
+  /* Type (Apple scale). The bundled Geist everywhere, so letter shapes and sizes match on Mac and Windows; src/text-weight.js evens out how thick they look.
      Text sizes (up to 17px) untracked: Geist is spaced for text as shipped. The app's text is Subheadline 15/20
      (body-sm, the chat and sidebar) and Footnote 13/18 (caption). */
   --font-sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
@@ -140,9 +140,13 @@
   --text-subhead: 21px;   --leading-subhead: 1.1905;  --tracking-subhead: 0.011em;
   --text-title: 24px;     --leading-title: 1.1667;    --tracking-title: 0.009em;
   /* Geist at the stem thickness Inter had at 15px (390 → 408, 585 → 582; Inter was matched to SF Pro's 400/600),
-     canvas-measured 2026-12-19. */
-  --weight-regular: 408;
-  --weight-semibold: 582;
+     canvas-measured 2026-12-19. Each ground has its own pair because Windows thickens light letters on a dark ground:
+     there src/text-weight.js lowers these to match. Rules use --weight-regular and
+     --weight-semibold; only a fill that is dark or light against its page (your bubbles, filled buttons) picks a pair. */
+  --weight-regular-on-light: 408;   --weight-semibold-on-light: 582;
+  --weight-regular-on-dark: 408;    --weight-semibold-on-dark: 582;
+  --weight-regular: var(--weight-regular-on-light);
+  --weight-semibold: var(--weight-semibold-on-light);
 
   /* Radius (Apple) */
   --radius-xs: 4px;      /* checkboxes */
@@ -220,6 +224,9 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+
+  --weight-regular: var(--weight-regular-on-dark);
+  --weight-semibold: var(--weight-semibold-on-dark);
 
   --color-text: #f5f5f5;
   --color-text-secondary: #afafaf;   /* solid: alphas render brighter than their maths here; matched to Grok's glyphs */
