@@ -1256,7 +1256,7 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
 
 /* ---------- Command bar: short fade and a slight scale, no travel, since it's opened from the keyboard many times a day ---------- */
 .palette {
-  width: min(600px, 100vw - 32px); margin: 12vh auto auto;
+  width: min(600px, 100vw - 32px); margin: auto;
   border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-popover); overflow: hidden;
 }
 /* In 220ms, out 160ms (keep in step with usePresence in main.js). A 2% scale makes the short fade readable. */
@@ -1270,7 +1270,9 @@ dialog { padding: 0; border: 0; color: var(--color-text); }
   flex: 1; height: 100%; border: 0; background: transparent; outline: none; color: var(--color-text);
   font-size: var(--text-body); letter-spacing: var(--tracking-body);
 }
-.palette-list { max-height: 360px; overflow-y: auto; padding: 6px; }
+/* A fixed height, not a max: the card is centered, so if it shrank with its results the search box would jump as you type.
+   88px = the 52px search box + the 36px the browser keeps clear around a dialog. */
+.palette-list { height: min(360px, 100vh - 88px); overflow-y: auto; padding: 6px; }
 .palette-group { padding: 10px 10px 4px; font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--color-text-secondary); }
 .palette-item { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: var(--radius-md); cursor: pointer; }
 .palette-item span:nth-child(2) { flex: 1; }
