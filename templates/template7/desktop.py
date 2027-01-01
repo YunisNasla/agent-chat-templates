@@ -1,6 +1,7 @@
 """Opens the app in a desktop window: pip install -r requirements.txt, then python desktop.py"""
 import logging
 import os
+import re
 import subprocess
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import webview
 
 INDEX = Path(__file__).resolve().parent / 'index.html'
+TOKENS = INDEX.parent / 'design-system' / 'tokens.css'
 # %LOCALAPPDATA% on Windows; the fallback is only for trying the app on a Mac.
 DATA = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'Library' / 'Application Support') / 'Space Agents'
 
@@ -70,7 +72,8 @@ def background():
             light = winreg.QueryValueEx(key, 'AppsUseLightTheme')[0]
     except (ImportError, OSError):  # not Windows, or never set
         light = 1
-    return '#fcfcfc' if light else '#121212'
+    light_bg, dark_bg = re.findall(r'--color-bg: (#\w+)', TOKENS.read_text(encoding='utf-8'))
+    return light_bg if light else dark_bg
 
 
 def main():

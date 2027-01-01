@@ -14,8 +14,12 @@ export { lookToward, lookAway };
 
 export const MAX_PINS = 3; // tiles atop the sidebar
 
+// A token from tokens.css as a number: ms for times, px for sizes.
+const tokens = getComputedStyle(document.documentElement);
+export const token = (name) => parseFloat(tokens.getPropertyValue(name));
+
 // Motion settings for animations started from JS.
-export const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'; // --ease-out in tokens.css
+export const EASE = tokens.getPropertyValue('--ease-out').trim();
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The hovered item's Roxie turns to look at the pointer. Returns [onPointerMove, onPointerLeave];
@@ -37,9 +41,9 @@ export function pointerLook(selector) {
 export const RoomMark = ({ size = 16, cls = '' }) =>
   html`<span class=${'side-icon ' + cls}><${Icon} name="messages-square" size=${size} /></span>`;
 
-// Keeps a pane mounted while it plays its exit ([data-closing] in app.css). exitMs must match that exit's CSS duration.
+// Keeps a pane mounted while it plays its exit ([data-closing] in app.css). exit is the token that exit's CSS uses.
 // State lives in a ref too, so handlers registered once (Ctrl K) never act on a stale value.
-export function usePresence(initial, exitMs = 140) {
+export function usePresence(initial, exit) {
   const [state, setState] = useState(initial ? 'open' : 'closed');
   const now = useRef(state);
   const timer = useRef();
@@ -48,7 +52,7 @@ export function usePresence(initial, exitMs = 140) {
   const hide = () => {
     if (now.current !== 'open') return;
     set('closing');
-    timer.current = setTimeout(() => set('closed'), exitMs);
+    timer.current = setTimeout(() => set('closed'), token(exit));
   };
   // Returns whether it is now opening, so callers can remember the choice.
   const toggle = () => (now.current === 'open' ? (hide(), false) : (show(), true));
@@ -61,7 +65,7 @@ export function useSheet(onClose, onLeave) {
   const ref = useRef(null);
   const [closing, setClosing] = useState(null);
   const pressed = useRef(false); // the press started outside the card. Not a double-click's second one: its first may have just opened this
-  const close = (after = onClose, how = true) => { if (closing) return; setClosing(how); setTimeout(after, 140); }; // 140ms = .sheet[data-closing]
+  const close = (after = onClose, how = true) => { if (closing) return; setClosing(how); setTimeout(after, token('--duration-fast')); }; // = .sheet[data-closing]
   const leave = () => { if (!closing) (onLeave ?? close)(); };
   const now = useRef();
   now.current = leave; // the key listener is added once and must not act on stale values

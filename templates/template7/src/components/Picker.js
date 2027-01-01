@@ -6,7 +6,7 @@ import { AGENT_ICONS, TINTS, tintName } from '../agent-icons.js';
 // App-drawn dropdowns, so they look the same on macOS and Windows. The popup is a manual popover: the top layer puts it
 // above the modal sheet and out of reach of the sheet body's scroll clipping. Its shell is the right-click .menu.
 export function usePopup({ matchWidth, onOpen }) {
-  const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
+  const pop = usePresence(false, '--duration-menu-out');
   const trigger = useRef(null), panel = useRef(null);
   const shown = pop.open && !pop.closing;
   const close = (refocus) => { pop.hide(); if (refocus) trigger.current.focus(); };

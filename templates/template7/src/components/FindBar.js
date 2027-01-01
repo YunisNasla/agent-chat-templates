@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { Icon, usePresence } from '../ui.js';
+import { Icon, usePresence, token } from '../ui.js';
 
 const PANES = ['.main', '.details', '.sidebar']; // in counting order
 const HIDDEN = '[inert], [aria-hidden="true"], svg, textarea';
@@ -43,7 +43,7 @@ export function findIn(root, query) {
 
 // The first match in view in the chat, else the nearest above it (a chat opens at its end), else the first anywhere.
 function nearest(list) {
-  const main = document.querySelector('.main'), top = main.getBoundingClientRect().top + 66; // 66 = --toolbar-height
+  const main = document.querySelector('.main'), top = main.getBoundingClientRect().top + token('--toolbar-height');
   const inChat = list.filter((r) => main.contains(r.startContainer));
   return inChat.find((r) => r.getBoundingClientRect().bottom > top) ?? inChat.at(-1) ?? list[0];
 }
@@ -70,7 +70,7 @@ function paint(name, list) {
 
 // Ctrl F: finds words in the chat, Details and the sidebar. Always mounted, so it keeps the last search.
 export function FindBar() {
-  const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
+  const pop = usePresence(false, '--duration-menu-out');
   const on = pop.open && !pop.closing;
   const bar = useRef(null), input = useRef(null);
   const from = useRef(null); // what had focus before the bar

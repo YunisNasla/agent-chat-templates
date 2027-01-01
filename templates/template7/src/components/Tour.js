@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { useSheet, EASE, still } from '../ui.js';
+import { useSheet, token, EASE, still } from '../ui.js';
 
 // The guided tour's cards, in order. Settings → Help → Launch Tutorial starts it, and so does the first open (main.js).
 // at: the card main.js opens for it: 'settings', 'start' (Create an agent) or 'agent' (New agent, on `page`). None: the app itself.
@@ -67,7 +67,7 @@ export function Tour({ step, onStep, onEnd }) {
     const next = STEPS[to].at;
     if (next === at || !exitCard(next ? 'hold' : true)) return onStep(to, false);
     moving.current = true;
-    setTimeout(() => { moving.current = false; onStep(to, !!next); }, 140); // 140ms = .sheet[data-closing]
+    setTimeout(() => { moving.current = false; onStep(to, !!next); }, token('--duration-fast')); // = .sheet[data-closing]
   };
 
   // Before the paint: outline the parts, and glide from the old spot.
@@ -78,7 +78,7 @@ export function Tour({ step, onStep, onEnd }) {
       const a = was.current.rect, b = ref.current.getBoundingClientRect();
       // By the bottom corner: the buttons are there, and cards differ in height.
       const dx = a.left - b.left, dy = a.bottom - b.bottom;
-      if (dx || dy) ref.current.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 320, easing: EASE }); // 320ms = --duration
+      if (dx || dy) ref.current.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: token('--duration'), easing: EASE });
     }
     return () => parts.forEach((el) => { delete el.dataset.tour; });
   }, [step]);

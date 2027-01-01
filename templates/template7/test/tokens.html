@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Token checks</title>
+  <link rel="stylesheet" href="../design-system/tokens.css" />
+  <link rel="stylesheet" href="../src/app.css" />
+  <style>body { overflow: auto; } #out { padding: 24px; white-space: pre-wrap; }</style>
+</head>
+<body>
+  <pre id="out">Running…</pre>
+  <script type="module">
+    // Checks that every color is a token from design-system/tokens.css, and that every token used exists: a misspelled one
+    // fails silently in a browser. Serve the template and open this page; it prints pass or fail.
+    const text = async (path) => {
+      const r = await fetch(path, { cache: 'reload' });
+      if (!r.ok) throw new Error(`${path}: ${r.status}`);
+      return r.text();
+    };
+    // Every script the app loads, found by following its imports from main.js.
+    const files = new Map();
+    const load = async (path) => {
+      if (files.has(path)) return;
+      files.set(path, '');
+      files.set(path, await text(path));
+      const from = new URL(path, location.href);
+      await Promise.all([...files.get(path).matchAll(/from '(\.[^']+)'/g)].map((m) => load(new URL(m[1], from).pathname)));
+    };
+    const show = (lines) => { document.getElementById('out').textContent = lines.join('\n'); };
+
+    // A raw color as it would be written in a style or an SVG. Comments may name colors. HTML entities (&#39;) are not colors.
+    const RAW = /(?<![&\w])#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/gi;
+    const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const find = (s, re) => s.split('\n').flatMap((line, i) => [...line.matchAll(re)].map((m) => ({ line: i + 1, hit: m[1] ?? m[0] })));
+    const rawIn = (s) => find(code(s), RAW).map((x) => x.hit);
+
+    const lines = [];
+    const check = (what, bad) => lines.push(`${bad.length ? 'FAIL' : 'pass'}  ${what}${bad.map((b) => `\n      ${b}`).join('')}`);
+    try {
+      const caught = rawIn('a { color: #fff } b { color: rgb(0 0 0 / 8%) } /* #123456 */ c { color: var(--x) } // #abc');
+      check('the check itself finds raw colors, and skips comments', String(caught) === '#fff,rgb(' ? [] : [`found ${caught}`]);
+
+      const [tokens] = await Promise.all([text('../design-system/tokens.css'), load(new URL('../src/main.js', location.href).pathname)]);
+      files.set('app.css', await text('../src/app.css'));
+      files.set('index.html', await text('../index.html'));
+      const all = [...files];
+      const name = (path) => path.split('/').pop();
+
+      check(`no raw colors outside tokens.css (${all.length} files)`,
+        all.flatMap(([path, s]) => find(code(s), RAW).map((x) => `${name(path)}:${x.line}  ${x.hit}`)));
+
+      // Defined: in either stylesheet, or set by a script as '--name'. Used: var(--name) in CSS, token('--name') in scripts.
+      const css = code(tokens) + code(files.get('app.css'));
+      const defined = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+      const inTokens = new Set([...code(tokens).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+      for (const [path, s] of all) if (path.endsWith('.js')) for (const m of code(s).matchAll(/'(--[\w-]+)'(?=\s*[:,}])/g)) defined.add(m[1]);
+      check('every var() is defined', [['tokens.css', tokens], ...all].flatMap(([path, s]) =>
+        find(code(s), /var\((--[\w-]+)(?!\s*,|[\w-])/g).filter((x) => !defined.has(x.hit)).map((x) => `${name(path)}:${x.line}  ${x.hit}`)));
+      check('every token a script reads is in tokens.css', all.filter(([path]) => path.endsWith('.js')).flatMap(([path, s]) =>
+        find(code(s), /'(--(?:duration|delay|sidebar|details|toolbar|ease)[\w-]*)'/g)
+          .filter((x) => !inTokens.has(x.hit) && !/-pref$/.test(x.hit)).map((x) => `${name(path)}:${x.line}  ${x.hit}`)));
+      const used = new Set([...all.map(([, s]) => s), tokens].flatMap((s) => [...code(s).matchAll(/(?:var\(|')(--[\w-]+)/g)].map((m) => m[1])));
+      check('every token is used', [...inTokens].filter((t) => !used.has(t)));
+    } catch (e) { lines.push(`FAIL  ${e.message}`); }
+    show(lines);
+  </script>
+</body>
+</html>

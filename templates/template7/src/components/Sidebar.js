@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useRef, useEffect, useLayoutEffect } from 'preact/hooks';
-import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, RoomMark, senderOf, pointerLook, MAX_PINS, EASE, still } from '../ui.js';
+import { Icon, Avatar, StatusLine, StatusDot, Count, headerStatus, usePresence, token, RoomMark, senderOf, pointerLook, MAX_PINS, EASE, still } from '../ui.js';
 import { ContextMenu } from './ContextMenu.js';
 import { ConfirmDelete } from './ConfirmDelete.js';
 import { expandSidebar } from './Resizer.js';
@@ -16,7 +16,7 @@ const play = (el, frames, duration, delay = 0) =>
 function move(el, was, now, scale) {
   const dx = was.left - now.left, dy = was.top - now.top, s = scale ? was.width / now.width : 1;
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && s === 1) return;
-  play(el, [{ transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], 320); // 320ms = --duration
+  play(el, [{ transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], token('--duration'));
 }
 function flip(root, before) {
   // Start from wherever things are now, mid-flight included: `before` was read with any running transform.
@@ -29,12 +29,12 @@ function flip(root, before) {
     if (before.has(key)) { if (!reduce) move(el, before.get(key), after.get(key)); continue; }
     const av = el.querySelector('[data-flip^="avatar-"]');
     const from = av && before.get(av.dataset.flip);
-    if (!from) { play(el, [{ opacity: 0, transform: reduce ? 'none' : 'scale(0.95)' }, { opacity: 1, transform: 'none' }], 240); continue; }
+    if (!from) { play(el, [{ opacity: 0, transform: reduce ? 'none' : 'scale(0.95)' }, { opacity: 1, transform: 'none' }], token('--duration-medium')); continue; }
     if (!reduce) move(av, from, after.get(av.dataset.flip), true);
     // The avatar leads; name, status dot and selection land just behind it.
-    el.querySelectorAll('.flip-fade').forEach((f) => play(f, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'none' }], 240, 60));
-    el.querySelectorAll('.pin-avatar .dot').forEach((d) => play(d, [{ opacity: 0, transform: reduce ? 'none' : 'scale(0.6)' }, { opacity: 1, transform: 'none' }], 200, 180));
-    el.querySelectorAll('[aria-current]').forEach((s) => play(s, [{ backgroundColor: 'transparent' }], 240));
+    el.querySelectorAll('.flip-fade').forEach((f) => play(f, [{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'none' }], token('--duration-medium'), 60));
+    el.querySelectorAll('.pin-avatar .dot').forEach((d) => play(d, [{ opacity: 0, transform: reduce ? 'none' : 'scale(0.6)' }, { opacity: 1, transform: 'none' }], token('--duration-pop'), 180));
+    el.querySelectorAll('[aria-current]').forEach((s) => play(s, [{ backgroundColor: 'transparent' }], token('--duration-medium')));
   }
 }
 
@@ -79,7 +79,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
   // icon rail. It waits 400ms like the app's tips (.tip); while it's open, the next tile's shows at once.
   const [peek, setPeek] = useState(null); // { kind, id, x, y }
   const [rail, setRail] = useState(inRail); // refreshed on hover and focus: there the box replaces the rows' `title`
-  const box = usePresence(false, 150); // 150ms = .peek[data-closing] in app.css
+  const box = usePresence(false, '--duration-pop-out');
   const peekWait = useRef();
   const hidePeek = () => { clearTimeout(peekWait.current); box.hide(); };
   const peekOn = (kind, item) => {
@@ -93,7 +93,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
         box.show();
       };
       clearTimeout(peekWait.current);
-      if (box.open) open(); else peekWait.current = setTimeout(open, 400);
+      if (box.open) open(); else peekWait.current = setTimeout(open, token('--delay-tip'));
     };
     return { onPointerEnter: enter, onPointerLeave: hidePeek, onBlur: hidePeek,
       onFocus: (e) => { if (e.currentTarget.matches(':focus-visible')) enter(e); } };
@@ -103,7 +103,7 @@ export function Sidebar({ agents, items, threads, rooms, view, hasKey, actions }
   // Agents and rooms share one menu and one delete confirmation. `kind` is 'agent' or 'room'.
   const [menu, setMenu] = useState(null); // { kind, item, x, y, kb, from, trigger }
   const [doomed, setDoomed] = useState(null); // { kind, item } waiting on the delete confirmation
-  const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
+  const pop = usePresence(false, '--duration-menu-out');
   const openMenu = (kind, item) => (e) => {
     e.preventDefault();
     hidePeek();

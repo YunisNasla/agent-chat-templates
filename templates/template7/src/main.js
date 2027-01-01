@@ -34,7 +34,7 @@ function App() {
   const [view, setView] = useState(fresh ? { kind: 'welcome' } : { kind: 'agent', id: 'brief' });
   // Third pane: open where it fits beside the chat. Below 1180px it would cover the chat (app.css), so it starts
   // closed there and closes when the window narrows; the Details button can still open it over the chat.
-  const details = usePresence(wide.matches && localStorage.getItem('sa4-details') !== 'false', 240); // 240ms = .app column close in app.css
+  const details = usePresence(wide.matches && localStorage.getItem('sa4-details') !== 'false', '--duration-medium'); // = .app column close in app.css
   const [overlay, setOverlay] = useState(false); // opened in a narrow window, so it floats over the chat (app.css)
   const [sheet, setSheet] = useState(null); // { agent } to edit, { agent: null, draft?, handoff? } to create; with proposal, an approval card's values
   const [starting, setStarting] = useState(false); // the Create an agent picker is open
@@ -45,7 +45,7 @@ function App() {
   const [account, setAccount] = useState(demo.account);
   const [hasKey, setHasKey] = useState(demo.connection.hasKey); // whether one is stored; never the key itself
   const [defaultModel, setDefaultModel] = useState(demo.MODELS[0][0]); // for agents and rooms that don't pick their own
-  const palette = usePresence(false, 160); // 160ms = .palette[data-closing] in app.css
+  const palette = usePresence(false, '--duration-palette-out');
   const [typing, setTyping] = useState(null); // thread key an agent is replying in (thinking dots)
   const [theme, setTheme] = useState(() => applyTheme()); // 'system', 'light' or 'dark' (index.html)
   const [accent, setAccent] = useState(document.documentElement.dataset.accent); // 'bot' or 'black' (index.html)

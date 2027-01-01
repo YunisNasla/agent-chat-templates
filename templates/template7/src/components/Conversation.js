@@ -1,6 +1,6 @@
 import { html } from 'htm/preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, handle, mentionAt, usePresence, clock, when, stamp, EASE, still } from '../ui.js';
+import { Icon, Avatar, PersonAvatar, StatusLine, stopTitle, RoomMark, senderOf, handle, mentionAt, usePresence, token, clock, when, stamp, EASE, still } from '../ui.js';
 import { agentChange } from './AgentChange.js';
 import { ToolCalls } from './ToolCalls.js';
 import { RunReport } from './RunReport.js';
@@ -224,7 +224,7 @@ function Composer({ thread, drafts, name, placeholder, tint, isRoom, members, au
     const to = el.offsetHeight, r = getComputedStyle(el).borderTopLeftRadius;
     if ((running.length || stack !== was) && !still() && from != null && from !== to) {
       el.animate([{ height: `${from}px`, borderRadius: fromR, overflow: 'clip' }, { height: `${to}px`, borderRadius: r, overflow: 'clip' }],
-        { duration: to > from ? 240 : 140, easing: EASE, id: 'grow' }); // = .draft open/close: --duration-medium / --duration-fast
+        { duration: token(to > from ? '--duration-medium' : '--duration-fast'), easing: EASE, id: 'grow' }); // = .draft open/close
     }
     s.ta = h; s.box = to; s.r = r;
   }, [text]);
@@ -235,7 +235,7 @@ function Composer({ thread, drafts, name, placeholder, tint, isRoom, members, au
   const skip = useRef(null); // where the mention Escape closed starts, so typing on doesn't reopen it
   const list = useRef(null);
   const rows = useRef([]); // the last ones shown, held while the list fades out
-  const pop = usePresence(false, 100); // 100ms = .menu[data-closing] in app.css
+  const pop = usePresence(false, '--duration-menu-out');
   const found = at ? members.filter((a) => handle(a.name).includes(at.query.slice(1))) : [];
   const listed = found.length > 0;
   if (listed) rows.current = found;

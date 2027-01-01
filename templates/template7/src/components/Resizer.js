@@ -1,13 +1,14 @@
 import { html } from 'htm/preact';
 import { useRef, useEffect } from 'preact/hooks';
+import { token } from '../ui.js';
 
 // Drag the sidebar's or Details' border to resize it (WAI-ARIA window splitter). Grok Bot's limits: the sidebar runs
 // 240–440 and snaps to the 96px icon rail below 168; Details runs from 330 to half of what the sidebar leaves, so the
 // chat is never narrower than it. That cap lives in tokens.css too, so window resizes and sidebar drags squeeze Details
-// and give it back without any script. Widths last for the visit: every load starts at the tokens' 300 / 352.
+// and give it back without any script. Widths last for the visit: every load starts at the tokens' defaults.
 const root = document.documentElement;
-export const RAIL = 96;
-const MIN = 240, MAX = 440, SNAP = (RAIL + MIN) / 2, DETAILS_MIN = 330;
+export const RAIL = token('--sidebar-rail');
+const MIN = 240, MAX = 440, SNAP = (RAIL + MIN) / 2, DETAILS_MIN = token('--details-min');
 const narrow = matchMedia('(max-width: 860px)'); // the window forces the rail (app.css)
 const PROP = { sidebar: '--sidebar-pref', details: '--details-pref' };
 
@@ -16,7 +17,7 @@ const syncRail = () => root.toggleAttribute('data-rail', narrow.matches || pref(
 ['sa4-sidebar-width', 'sa4-details-width'].forEach((k) => localStorage.removeItem(k)); // widths saved by an earlier build
 syncRail();
 narrow.addEventListener('change', syncRail);
-// The rail's Expand button: back to the tokens' 300px, eased by the .app grid transition.
+// The rail's Expand button: back to the default width, eased by the .app grid transition.
 export const expandSidebar = () => { root.style.removeProperty(PROP.sidebar); syncRail(); };
 
 const widthOf = (sel) => document.querySelector(sel)?.getBoundingClientRect().width ?? 0;
@@ -36,8 +37,8 @@ function endDrag() {
 
 export function Resizer({ side }) {
   const ref = useRef();
-  const token = useRef({}); // this handle, to end its own drag if it unmounts mid-drag
-  useEffect(() => () => { if (active?.owner === token) endDrag(); }, []);
+  const me = useRef({}); // this handle, to end its own drag if it unmounts mid-drag
+  useEffect(() => () => { if (active?.owner === me) endDrag(); }, []);
   const isSide = side === 'sidebar';
   const width = () => widthOf(isSide ? '.sidebar' : '.details');
   const sync = () => {
@@ -51,7 +52,7 @@ export function Resizer({ side }) {
       // The snap eases like the window's rail switch: the .app grid transition runs for this one change (app.css).
       root.dataset.snap = '';
       clearTimeout(snapTimer);
-      snapTimer = setTimeout(() => delete root.dataset.snap, 240); // 240ms = .app transition
+      snapTimer = setTimeout(() => delete root.dataset.snap, token('--duration-medium')); // = .app transition
       syncRail();
     }
     ref.current?.setAttribute('aria-valuenow', w);
@@ -69,7 +70,7 @@ export function Resizer({ side }) {
       set(w0 + (isSide ? m.clientX - x : x - m.clientX));
     };
     const end = (u) => { if (u.pointerId === id) endDrag(); };
-    active = { owner: token, listeners: [['pointermove', move, true], ['pointerup', end, true], ['pointercancel', end, true], ['blur', endDrag, false]] };
+    active = { owner: me, listeners: [['pointermove', move, true], ['pointerup', end, true], ['pointercancel', end, true], ['blur', endDrag, false]] };
     for (const [type, fn, capture] of active.listeners) addEventListener(type, fn, capture);
     root.dataset.resizing = '';
   };
@@ -89,6 +90,6 @@ export function Resizer({ side }) {
   return html`
     <div class="resizer" data-side=${side} ref=${ref} role="separator" aria-orientation="vertical" tabindex="0"
       aria-label=${isSide ? 'Resize sidebar' : 'Resize details'}
-      aria-valuemin=${isSide ? RAIL : DETAILS_MIN} aria-valuemax=${isSide ? MAX : null} aria-valuenow=${isSide ? 300 : 352}
+      aria-valuemin=${isSide ? RAIL : DETAILS_MIN} aria-valuemax=${isSide ? MAX : null} aria-valuenow=${token(isSide ? '--sidebar-default' : '--details-default')}
       onPointerDown=${down} onKeyDown=${key} onFocus=${sync} />`;
 }

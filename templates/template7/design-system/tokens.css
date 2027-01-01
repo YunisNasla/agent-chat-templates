@@ -1,9 +1,9 @@
-/* template7 design tokens: the app's shared colours, type, radii, shadows, panel sizes and motion.
+/* template7 design tokens: every colour in the app, and its shared type, radii, shadows, panel sizes, layers and motion.
+   Each is named for its job, and colours are written nowhere else: test/tokens.html checks that.
    Light colours: from the agent-app mockup on grok.com/product/bot (extracted 2026-12-10); text colours marked AA
    were darkened to pass WCAG AA. Dark colours: Grok's neutral greys, measured 2026-12-19.
    Type sizes and radii follow Apple's scale; panel sizes are Grok Bot's, measured from 1:1 screenshots.
-   Per-component sizes (rows, paddings, control heights) and colours measured for a single component
-   (e.g. Grok's dark pill) sit next to it in src/app.css. */
+   A size or time used by one component (rows, paddings, control heights) sits next to it in src/app.css. */
 
 /* Geist, bundled for every platform (SIL OFL, see vendor/fonts/LICENSE-Geist). Variable: wght 100-900,
    Latin subset (Google Fonts v5). No local(): an installed static Geist would snap the
@@ -22,17 +22,23 @@
   --color-text: #0a0a0a;
   --color-text-secondary: #0000008c;      /* 4.7:1 */
   --color-text-tertiary: #0000006b;       /* AA-adjusted, 3:1: placeholders, hints, icons only */
+  --color-placeholder: var(--color-text-secondary);
+  --color-header-icon: color-mix(in srgb, var(--color-text) 75%, transparent);
+  --color-new: var(--color-text-accent);  /* the New line in a chat: its word and rules */
   --color-text-accent: #006ceb;           /* AA-adjusted */
   --color-danger: #fb2c3e;                /* Grok Bot's red, the only red, both themes: text, icons, dots, buttons, and the tints mixed from it. */
   --color-danger-ink: #ffffff;
+  --color-danger-hover: color-mix(in srgb, var(--color-danger) 88%, #000000);
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 12%, transparent);   /* notices, and Deny on hover */
   --color-text-success: #18785a;          /* AA-adjusted */
   --color-waiting: #ee8a00;               /* "Awaiting approval", words and dot alike: between system orange (#ff9500) and a warm amber (#d97706). */
+  --color-paused: #8f8f8f;                /* solid: the dot sits over the avatar, so a see-through grey would pick up its colours */
   --color-dot-success: #34c759;           /* status dots: full-strength signal colours (no text sits on them, so no AA darkening) */
 
   /* Surfaces */
   --color-bg: #fcfcfc;
-  --color-bg-elevated: #fcfcfc;
-  --color-bg-tertiary: #0000000d;
+  --color-field: #fcfcfc;
+  --color-secondary: #0000000d;
   --color-bg-hover: #0000000a;
   --color-bg-active: #00000014;
   --color-border: #0000001a;
@@ -43,13 +49,25 @@
   --color-seam-details: #ededed;          /* the 1px line between the chat and Details */
   --color-composer-edge: var(--color-border);   /* the message box's outline at rest */
   --color-composer-edge-active: color-mix(in srgb, var(--color-text) 22%, transparent);   /* hovered or typing */
+  --color-changed: color-mix(in srgb, var(--color-text-accent) 8%, var(--color-surface));   /* the panel behind changed settings */
+  --color-dim: #5e5e5e;                   /* a room's tile under the edit pencil: the avatar's 40% dim, as a solid */
+  --color-dim-ink: #ffffff;
 
-  /* Fills */
-  --color-fill-emphasis: #111110;
-  --color-fill-emphasis-ink: #fcfcfc;
-  --color-fill-accent: #006ceb;
-  --color-fill-accent-ink: #ffffff;
-  --color-focus: #006ceb;
+  /* Buttons and fills. Each -ink is the text and icons on it. */
+  --color-primary: #111110;
+  --color-primary-ink: #fcfcfc;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 86%, var(--color-bg));
+  --color-confirm: var(--tint-ink);       /* Save, Create, Sign in, Next: the agents' ink */
+  --color-confirm-ink: var(--eye-on-ink);
+  --color-confirm-hover: color-mix(in srgb, var(--color-confirm) 84%, var(--color-bg));
+  --color-accent: #006ceb;
+  --color-accent-ink: #ffffff;
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 86%, var(--color-bg));
+  --color-focus: var(--color-accent);
+  --color-pill-edge: var(--color-border); /* the white outlined buttons: Run now, Settings, Search, New */
+  --color-pill-hover: var(--color-secondary);
+  --color-pill-edge-hover: var(--color-border);
+  --color-thumb: #ffffff;                 /* the switch's knob */
 
   /* Chat */
   --color-bubble-user-sheen: linear-gradient(#2c2c2c, #1c1c1c);
@@ -63,12 +81,13 @@
   --color-find-ink: #0a0a0a;
 
   /* Sidebar */
-  --color-sidebar-tint: #f6f6f6;   /* the window ground the conversation panel floats on (template5's side panel grey) */
-  --color-sidebar-text: var(--color-text);   /* one text ramp: the sidebar uses the app's text colours in both themes */
-  --color-sidebar-text-secondary: var(--color-text-secondary);
+  --color-sidebar: #f6f6f6;   /* the window ground the conversation panel floats on (template5's side panel grey) */
   --color-sidebar-separator: #14141426;
   --color-sidebar-hover: #0a0a0a0a;
   --color-sidebar-selected: #0a0a0a12;
+  /* The same two as solids, for the ring that cuts the state dot out of its avatar. */
+  --color-sidebar-hover-solid: color-mix(in srgb, var(--color-sidebar), #0a0a0a 4%);
+  --color-sidebar-selected-solid: color-mix(in srgb, var(--color-sidebar), #0a0a0a 6%);
 
   /* Raised cards */
   --color-ring: #1c1c1c1f;
@@ -94,6 +113,7 @@
   --bubble-green: #2c9c60;  --bubble-green-sheen: linear-gradient(#2c9c60, #0b9655);
   --bubble-orange: #d5601e; --bubble-orange-sheen: linear-gradient(#d5601e, #d2550a);
   --bubble-brown: #8e643c;  --bubble-brown-sheen: linear-gradient(#8e643c, #86592e);
+  --bubble-ink: #ffffff;   /* text on all of them */
   --eye-on-ink: #ffffff;
 
   /* Roxie, the mascot avatar (src/agent-icons.js) */
@@ -104,6 +124,9 @@
   --device: #2c2c2e;
   --flame: #f59e2b;
   --star: #ffcf4a;
+  --glint: #ffffff;
+  --gear-shade: #000000;      /* mixed into the agent's tint for the shaded side of its gear */
+  --hardhat-ridge: #6e6e6e;   /* black has no darker shade, so the black hard hat's ridge and brim go grey (light mode) */
 
   /* Type (Apple scale). The bundled Geist everywhere, so Mac and Windows render the same.
      Text sizes (up to 17px) untracked: Geist is spaced for text as shipped. The app's text is Subheadline 15/20
@@ -121,36 +144,71 @@
   --weight-semibold: 582;
 
   /* Radius (Apple) */
+  --radius-xs: 4px;      /* checkboxes */
   --radius-sm: 6px;      /* inside an 8px control with 2px inset (segmented thumb, small icon buttons) */
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
+  --radius-popup: 14px;  /* the sidebar's hover box, the @ list */
   --radius-sheet: 18px;
+  --radius-bubble: 20px;
+  --radius-composer: 23px;   /* half the 46px one-line message box: a pill */
   --radius-full: 980px;
 
   /* Elevation: hairline ring plus a soft drop; popovers use Apple's one shadow */
   --shadow-raised: 0 0 0 0.5px var(--color-ring), 0 2px 8px var(--color-shadow);
   --shadow-popover: 0 0 0 0.5px var(--color-ring), 0 8px 24px #0000001a;
+  --shadow-find: 0 0 0 0.5px var(--color-ring), 0 8px 24px rgb(0 0 0 / 8%);   /* the popover's at 8%, not 10%: picked by eye */
+  --shadow-composer: 0 2.5px 5px #0000000d;   /* under the message box's edge: Grok's tight drop, measured. It makes the edge read darker */
+  --shadow-thumb: 0 1px 2px #00000040, 0 0 0 0.5px #0000000f;
+
+  --ring-focus: 0 0 0 3px color-mix(in srgb, var(--color-focus) 28%, transparent);   /* fields, switches, day buttons */
+  --opacity-disabled: 0.42;
 
   /* Glass: toolbar only, over content scrolling beneath it */
   --glass-toolbar: saturate(180%) blur(20px);
 
   /* Layout: Grok Bot's panels (the sidebar kept at 300px; Grok's is 396). Below 861px app.css turns the
-     sidebar into a 72px icon rail. */
-  --sidebar-width: var(--sidebar-pref, 300px);   /* fits three pinned tiles; dragged 240–440 or the 96px rail (Resizer.js) */
+     sidebar into the icon rail. Resizer.js and FindBar.js read these too. */
+  --sidebar-width: var(--sidebar-pref, var(--sidebar-default));   /* dragged 240–440, or the rail (Resizer.js) */
+  --sidebar-default: 300px;   /* fits three pinned tiles */
+  --sidebar-rail: 96px;       /* icons only */
   /* Grok's 36px Share button spans 15–51px down the flush window (centre 33), so the bar is 66px tall. */
   --toolbar-height: 66px;
   --chat-width: 844px;
-  /* Dragged from 330 up to Grok's cap, half of what the sidebar leaves, so the chat is never narrower than Details;
+  /* Dragged from its minimum up to Grok's cap, half of what the sidebar leaves, so the chat is never narrower than Details;
      narrower windows or a wider sidebar squeeze it, and it grows back to the chosen width (Resizer.js). */
-  --details-width: min(var(--details-pref, 352px), max(330px, (100vw - var(--sidebar-width)) / 2));
+  --details-width: min(var(--details-pref, var(--details-default)), max(var(--details-min), (100vw - var(--sidebar-width)) / 2));
+  --details-default: 352px;
+  --details-min: 330px;
 
-  /* Motion: three durations and three curves (the standard curve for colour changes and Roxie's icon animations,
+  /* Insets: only the spacing whose copies have to agree. Every other padding and gap is set by eye beside its component. */
+  --inset-sheet: 24px;       /* a dialog's head, body and foot share one left edge */
+  --inset-card: 16px;        /* a chat card, and the fold inside it that reaches back to the card's edges */
+  --inset-row: 12px 14px;    /* row cards: toggles, skills, Delete this agent */
+
+  /* Layers, back to front */
+  --layer-below: -1;
+  --layer-raised: 1;           /* avatars and counts in the sidebar, the message box */
+  --layer-sticky: 2;           /* the chat header; the sidebar's fades, key note and Expand button */
+  --layer-tip: 3;
+  --layer-resizer: 5;
+  --layer-overlay: 10;         /* Details over the chat in a narrow window */
+  --layer-overlay-header: 11;  /* the chat header then, so its Details button can close it */
+  --layer-menu: 20;            /* menus and the sidebar's hover box */
+
+  /* Motion. Times are in ms because JS reads them as plain numbers (token() in src/ui.js). Three curves (the standard curve for colour changes and Roxie's icon animations,
      a strong ease-out for enters, exits and presses, the iOS sheet curve for things that slide: the Details
      panel and the card's tab indicator) */
-  --duration: 0.32s;          /* sheets, drawers */
-  --duration-medium: 0.24s;   /* panels, new messages, state swaps */
-  --duration-fast: 0.14s;     /* hover, press, exits */
+  --duration: 320ms;          /* sheets, drawers */
+  --duration-medium: 240ms;   /* panels, new messages, state swaps */
+  --duration-fast: 140ms;     /* hover, press, exits, menus opening */
+  --duration-pop: 200ms;      /* small things arriving: tips, the hover box, the delete card, a page of the agent card */
+  --duration-pop-out: 150ms;  /* tips and the hover box leaving */
+  --duration-menu-out: 100ms;
+  --duration-palette: 220ms;  --duration-palette-out: 160ms;   /* Ctrl K */
+  --duration-switch: 160ms;
+  --delay-tip: 400ms;         /* the pause on a control before its tip or hover box shows */
   --ease-standard: cubic-bezier(0.4, 0, 0.6, 1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);   /* strong: moves on the first frame; every enter and exit */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS sheet/drawer curve */
@@ -162,14 +220,18 @@
   --color-text: #f5f5f5;
   --color-text-secondary: #afafaf;   /* solid: alphas render brighter than their maths here; matched to Grok's glyphs */
   --color-text-tertiary: #ffffff5c;
+  --color-placeholder: #7a7a7a;   /* Grok's */
+  --color-header-icon: #e2e2e2;   /* Grok's */
+  --color-new: #64b5ff;           /* a step lighter than the accent text */
   --color-text-accent: #3b8ef5;   /* thin text reads darker than a fill: a lighter blue so it looks like the #136dd2 buttons */
   --color-text-success: #4cc79b;
   --color-waiting: #ff9f0a;
+  --color-paused: #656565;
   --color-dot-success: #30d158;
 
   --color-bg: #121212;            /* Grok's dark greys, measured: neutral, no blue */
-  --color-bg-elevated: #202020;
-  --color-bg-tertiary: #ffffff12;
+  --color-field: #202020;
+  --color-secondary: #ffffff12;
   --color-bg-hover: #ffffff0f;
   --color-bg-active: #ffffff1f;
   --color-border: #ffffff1f;
@@ -179,25 +241,32 @@
   --color-seam-details: #232323;
   --color-composer-edge: #3a3a3a;
   --color-composer-edge-active: #565656;
+  --color-changed: #262e3d;       /* picked by eye: 12% blue, with the warmth it had over the orange wash */
+  --color-dim: #0c0c0c;
 
-  --color-fill-emphasis: #f0f0f0;
-  --color-fill-emphasis-ink: #1c1c1c;
-  --color-fill-accent: #136dd2;
-  --color-fill-accent-ink: #ffffff;
-  --color-focus: #136dd2;
+  --color-primary: #f0f0f0;
+  --color-primary-ink: #1c1c1c;
+  --color-accent: #136dd2;
+  --color-pill-edge: #2a2a2a;     /* Grok's Share button, measured */
+  --color-pill-hover: #2f2f2f;
+  --color-pill-edge-hover: #383838;
 
   --color-bubble-user-sheen: linear-gradient(#4a4a4a, #484848); /* a touch lighter than Grok's #464646 → #444444, picked by eye */
   --color-bubble-user-ink: #f5f5f5;
   --color-bubble-agent: #242424;
 
-  --color-sidebar-tint: #0e0e0e;
+  --color-sidebar: #0e0e0e;
   --color-sidebar-separator: #ffffff1f;
   --color-sidebar-hover: #ffffff0d;
   --color-sidebar-selected: #262626;
+  --color-sidebar-hover-solid: color-mix(in srgb, var(--color-sidebar), #ffffff 5%);
+  --color-sidebar-selected-solid: var(--color-sidebar-selected);
 
   --color-ring: #ffffff1a;
   --shadow-raised: 0 0 0 1px #303030;  /* Grok's dark cards: a solid edge, no drop shadow */
   --shadow-popover: 0 0 0 0.5px var(--color-ring), 3px 5px 30px #00000038;
+  --shadow-find: var(--shadow-popover);
+  --shadow-composer: 0 2px 8px var(--color-shadow);
   --color-divider: #ffffff14;
   --color-shadow: #0000004d;
 

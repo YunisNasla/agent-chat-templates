@@ -26,6 +26,15 @@
         ],
         "createdAt": "2027-01-01T06:03:22.659Z",
         "reason": "Claude: false positive. The test page only loads app.css, whose blinking dot shows an agent that is actually running; it predates the find bar"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "templates/template7/test/tokens.html"
+        ],
+        "createdAt": "2027-01-01T06:38:06.131Z",
+        "reason": "Claude decided: the page has no dot; the rule is app.css's existing blink, shown only while an agent is running"
       }
     ]
   }
