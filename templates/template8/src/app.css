@@ -542,7 +542,7 @@ html[data-ready] .count[data-on="true"] { @starting-style { opacity: 0; scale: 0
 .report-body { padding: 14px var(--inset-card) var(--inset-card); }
 .report .card-label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--color-text); }
 .report .card-label svg { flex: none; }
-.report h3 { font-size: var(--text-body); line-height: calc(24 / 17); }
+.report h3 { font-size: 16px; line-height: 22px; } /* a step above the finding titles; 17 looked too large */
 .report-tally { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .report[data-state="waiting"] .card-label { color: var(--color-waiting); }
 .report[data-state="failed"] .card-label { color: var(--color-danger); }
